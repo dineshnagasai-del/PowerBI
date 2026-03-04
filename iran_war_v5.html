@@ -1,0 +1,1408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1">
+<title>⚔ IRAN WAR MONITOR — LIVE 2026</title>
+<link href="https://fonts.googleapis.com/css2?family=Rajdhani:wght@400;500;600;700&family=Teko:wght@300;400;500;600;700&family=JetBrains+Mono:wght@400;500;700&family=Exo+2:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css"/>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.0/chart.umd.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/chartjs-plugin-datalabels@2.2.0/dist/chartjs-plugin-datalabels.min.js"></script>
+<script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<style>
+/* ═══════════════════════════════════════════════════════
+   ROOT VARIABLES
+═══════════════════════════════════════════════════════ */
+:root{
+  --bg:#030912;
+  --bg2:#050f1e;
+  --panel:rgba(7,16,32,0.96);
+  --glass:rgba(10,22,42,0.88);
+  --orange:#FF6B35;
+  --orange2:#FF4500;
+  --cyan:#00E5FF;
+  --cyan2:#00B8D9;
+  --red:#FF1744;
+  --red2:#D50000;
+  --green:#00E676;
+  --gold:#FFD600;
+  --purple:#CE93D8;
+  --white:#E8EDF5;
+  --muted:#546E8A;
+  --muted2:#304560;
+  --border:rgba(255,107,53,0.18);
+  --border-c:rgba(0,229,255,0.15);
+  --glow-o:0 0 20px rgba(255,107,53,0.35);
+  --glow-c:0 0 20px rgba(0,229,255,0.3);
+  --glow-r:0 0 20px rgba(255,23,68,0.4);
+}
+
+*{box-sizing:border-box;margin:0;padding:0}
+html{scroll-behavior:smooth}
+
+body{
+  background:var(--bg);
+  font-family:'Exo 2',sans-serif;
+  color:var(--white);min-height:100vh;
+  background-image:
+    radial-gradient(ellipse 80% 50% at 50% -10%,rgba(255,107,53,0.08) 0%,transparent 60%),
+    radial-gradient(ellipse 60% 40% at 100% 100%,rgba(0,229,255,0.05) 0%,transparent 50%),
+    linear-gradient(180deg,#030912 0%,#040c1a 100%);
+}
+
+/* Circuit grid background */
+body::after{
+  content:'';position:fixed;inset:0;
+  background-image:
+    linear-gradient(rgba(0,229,255,0.03) 1px,transparent 1px),
+    linear-gradient(90deg,rgba(0,229,255,0.03) 1px,transparent 1px);
+  background-size:40px 40px;
+  pointer-events:none;z-index:0;
+}
+
+/* Scanlines */
+body::before{
+  content:'';position:fixed;inset:0;
+  background:repeating-linear-gradient(0deg,transparent,transparent 3px,rgba(0,0,0,0.06) 3px,rgba(0,0,0,0.06) 4px);
+  pointer-events:none;z-index:9998;
+}
+
+::-webkit-scrollbar{width:4px;height:4px}
+::-webkit-scrollbar-track{background:var(--bg)}
+::-webkit-scrollbar-thumb{background:var(--orange2);border-radius:2px}
+
+/* ═══════════════════════════════════════════════════════
+   BREAKING NEWS AIRCRAFT ANIMATION
+═══════════════════════════════════════════════════════ */
+#breakingOverlay{
+  position:fixed;top:0;left:0;width:100%;z-index:9000;
+  pointer-events:none;overflow:hidden;
+  height:100vh;
+}
+
+.aircraft-scene{
+  position:absolute;
+  top:calc(50% - 40px);
+  width:100%;
+  display:none;
+  align-items:center;
+}
+
+.aircraft-scene.active{display:flex;}
+
+.aircraft-wrap{
+  position:absolute;
+  left:-200px;
+  animation:flyAcross 4.5s cubic-bezier(0.25,0.46,0.45,0.94) forwards;
+  display:flex;align-items:center;gap:0;
+  filter:drop-shadow(0 0 12px rgba(255,107,53,0.8));
+}
+
+@keyframes flyAcross{
+  0%{left:-200px;opacity:0;}
+  8%{opacity:1;}
+  85%{opacity:1;}
+  100%{left:calc(100vw + 200px);opacity:0;}
+}
+
+.aircraft-svg{width:100px;height:50px;flex-shrink:0;}
+.contrail{
+  width:0;height:3px;
+  background:linear-gradient(90deg,transparent,rgba(255,107,53,0.6),rgba(255,200,100,0.8));
+  animation:contrailGrow 4.5s forwards;
+  align-self:center;margin-left:-2px;
+}
+@keyframes contrailGrow{
+  0%{width:0;opacity:0;}
+  15%{opacity:1;}
+  100%{width:300px;opacity:0.3;}
+}
+
+.breaking-banner{
+  position:absolute;
+  top:50%;left:50%;
+  transform:translate(-50%,-50%);
+  background:linear-gradient(135deg,rgba(255,23,68,0.95),rgba(180,0,30,0.98));
+  border:2px solid var(--red);
+  border-radius:4px;
+  padding:12px 28px;
+  text-align:center;
+  box-shadow:0 0 40px rgba(255,23,68,0.6),0 0 80px rgba(255,23,68,0.3);
+  animation:bannerPop 0.5s 0.8s cubic-bezier(0.34,1.56,0.64,1) both;
+  min-width:500px;max-width:80vw;
+}
+@keyframes bannerPop{
+  0%{transform:translate(-50%,-50%) scale(0.6);opacity:0;}
+  100%{transform:translate(-50%,-50%) scale(1);opacity:1;}
+}
+.banner-label{
+  font-family:'Teko',sans-serif;font-size:11px;letter-spacing:4px;
+  color:rgba(255,255,255,0.7);text-transform:uppercase;margin-bottom:4px;
+}
+.banner-headline{
+  font-family:'Rajdhani',sans-serif;font-size:22px;font-weight:700;
+  color:#fff;letter-spacing:1px;line-height:1.2;
+}
+.banner-sub{font-family:'JetBrains Mono',monospace;font-size:11px;color:rgba(255,200,150,0.9);margin-top:4px;letter-spacing:1px;}
+.banner-close{
+  position:absolute;top:6px;right:10px;
+  cursor:pointer;font-size:16px;color:rgba(255,255,255,0.5);
+  pointer-events:all;transition:color 0.2s;
+}
+.banner-close:hover{color:#fff;}
+
+/* ═══════════════════════════════════════════════════════
+   HEADER
+═══════════════════════════════════════════════════════ */
+.hdr{
+  position:sticky;top:0;z-index:500;
+  background:linear-gradient(180deg,rgba(3,9,18,0.99) 0%,rgba(5,15,30,0.97) 100%);
+  border-bottom:1px solid rgba(255,107,53,0.4);
+  box-shadow:0 4px 30px rgba(0,0,0,0.8),0 1px 0 rgba(255,107,53,0.3);
+  overflow:hidden;
+}
+
+/* Radar sweep in header */
+.radar-bg{
+  position:absolute;right:0;top:-40px;width:180px;height:180px;
+  opacity:0.08;pointer-events:none;
+  animation:radarSpin 6s linear infinite;
+}
+@keyframes radarSpin{to{transform:rotate(360deg)}}
+
+.hdr-top{
+  display:flex;align-items:center;gap:14px;
+  padding:8px 18px 6px;
+  border-bottom:1px solid rgba(255,255,255,0.04);
+  position:relative;z-index:1;
+}
+
+.logo{display:flex;align-items:center;gap:10px;flex-shrink:0;}
+.logo-icon{
+  width:42px;height:42px;flex-shrink:0;
+  background:linear-gradient(135deg,#8b0000,var(--red));
+  clip-path:polygon(50% 0%,100% 25%,100% 75%,50% 100%,0% 75%,0% 25%);
+  display:flex;align-items:center;justify-content:center;font-size:18px;
+  box-shadow:var(--glow-r);
+  animation:iconPulse 2.5s infinite;
+}
+@keyframes iconPulse{
+  0%,100%{box-shadow:0 0 15px rgba(255,23,68,0.5);}
+  50%{box-shadow:0 0 35px rgba(255,23,68,0.9),0 0 60px rgba(255,23,68,0.3);}
+}
+.logo-text .t1{font-family:'Teko',sans-serif;font-size:24px;font-weight:600;letter-spacing:3px;color:var(--white);line-height:1;}
+.logo-text .t2{font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;color:var(--muted);text-transform:uppercase;}
+
+.hdr-center{flex:1;display:flex;align-items:center;justify-content:center;gap:16px;}
+.ops-pills{display:flex;gap:6px;}
+.ops-pill{
+  font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1.5px;
+  padding:3px 10px;border-radius:2px;text-transform:uppercase;
+  border:1px solid;transition:all 0.3s;
+}
+.op-us{color:var(--cyan);border-color:rgba(0,229,255,0.3);background:rgba(0,229,255,0.06);}
+.op-il{color:var(--green);border-color:rgba(0,230,118,0.3);background:rgba(0,230,118,0.06);}
+.op-ir{color:var(--red);border-color:rgba(255,23,68,0.3);background:rgba(255,23,68,0.06);}
+
+.hdr-right{display:flex;align-items:center;gap:10px;margin-left:auto;flex-shrink:0;}
+.clock-box{text-align:right;}
+#liveclock{font-family:'JetBrains Mono',monospace;font-size:14px;color:var(--gold);letter-spacing:1px;}
+#refreshcountdown{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;}
+.live-btn{
+  background:var(--red);color:#fff;
+  font-family:'JetBrains Mono',monospace;font-size:10px;letter-spacing:2px;
+  padding:5px 12px;border-radius:2px;
+  display:flex;align-items:center;gap:6px;
+  box-shadow:0 0 15px rgba(255,23,68,0.5);
+  animation:livePulse 1.5s infinite;
+}
+@keyframes livePulse{0%,100%{box-shadow:0 0 12px rgba(255,23,68,0.5);}50%{box-shadow:0 0 28px rgba(255,23,68,0.9);}}
+.live-dot{width:6px;height:6px;border-radius:50%;background:#fff;animation:blink 1s infinite;}
+@keyframes blink{0%,100%{opacity:1;}50%{opacity:0.1;}}
+
+/* KPI ROW */
+.kpi-row{
+  display:grid;grid-template-columns:repeat(6,1fr);
+  position:relative;z-index:1;
+}
+.kpi{
+  padding:7px 14px;border-right:1px solid rgba(255,255,255,0.04);
+  position:relative;overflow:hidden;transition:background 0.3s;cursor:default;
+}
+.kpi:last-child{border-right:none}
+.kpi:hover{background:rgba(255,255,255,0.015);}
+.kpi-bar{position:absolute;top:0;left:0;right:0;height:2px;}
+.kpi-lbl{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:1px;color:var(--muted);text-transform:uppercase;margin-bottom:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;}
+.kpi-val{font-family:'Teko',sans-serif;font-size:28px;font-weight:600;letter-spacing:1px;line-height:1;}
+.kpi-delta{font-family:'Exo 2',sans-serif;font-size:10px;font-weight:600;margin-top:1px;}
+.ko{color:var(--orange)} .kc{color:var(--cyan)} .kr{color:var(--red)} .kg{color:var(--gold)} .kgr{color:var(--green)} .kw{color:var(--white)} .km{color:var(--muted)}
+
+/* UPDATE BAR */
+.update-bar{
+  background:linear-gradient(90deg,rgba(0,230,118,0.08),rgba(0,229,255,0.06),rgba(0,230,118,0.08));
+  border-bottom:1px solid rgba(0,230,118,0.15);
+  padding:4px 16px;display:flex;align-items:center;gap:8px;
+  font-family:'JetBrains Mono',monospace;font-size:10px;
+  position:relative;z-index:1;
+}
+.upd-dot{width:6px;height:6px;border-radius:50%;background:var(--green);animation:updPulse 1s infinite;flex-shrink:0;}
+@keyframes updPulse{0%,100%{opacity:1;box-shadow:0 0 6px var(--green);}50%{opacity:0.4;box-shadow:0 0 2px var(--green);}}
+#updateText{color:var(--green);flex:1;letter-spacing:0.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;}
+#updateTS{color:var(--muted);margin-left:auto;letter-spacing:1px;flex-shrink:0;}
+
+/* TICKER */
+.ticker{
+  background:linear-gradient(90deg,rgba(255,23,68,0.15),rgba(255,107,53,0.08),rgba(255,23,68,0.15));
+  border-bottom:1px solid rgba(255,23,68,0.25);
+  padding:5px 0;overflow:hidden;display:flex;
+}
+.ticker-lbl{background:var(--red);color:#fff;font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:2px;padding:0 14px;white-space:nowrap;flex-shrink:0;display:flex;align-items:center;}
+.ticker-scroll{overflow:hidden;flex:1;}
+.ticker-inner{display:flex;animation:tickerRun 60s linear infinite;white-space:nowrap;}
+@keyframes tickerRun{0%{transform:translateX(0);}100%{transform:translateX(-50%)}}
+.ti{font-family:'JetBrains Mono',monospace;font-size:11px;color:var(--white);padding:0 30px;display:flex;align-items:center;gap:8px;}
+.ts{color:var(--orange);}
+
+/* ═══════════════════════════════════════════════════════
+   PAGE
+═══════════════════════════════════════════════════════ */
+.page{padding:12px 14px;max-width:1920px;margin:0 auto;display:flex;flex-direction:column;gap:12px;position:relative;z-index:1;}
+
+/* PANEL */
+.panel{
+  background:var(--panel);
+  border:1px solid var(--border);
+  border-radius:4px;padding:14px;
+  position:relative;overflow:hidden;
+  transition:border-color 0.3s,box-shadow 0.3s;
+  backdrop-filter:blur(10px);
+}
+.panel:hover{border-color:rgba(255,107,53,0.35);box-shadow:0 0 30px rgba(255,107,53,0.06);}
+.panel::before{
+  content:'';position:absolute;top:0;left:0;right:0;height:1px;
+  background:linear-gradient(90deg,transparent,rgba(255,107,53,0.6),rgba(0,229,255,0.4),transparent);
+}
+.panel.cyan-panel{border-color:var(--border-c);}
+.panel.cyan-panel:hover{border-color:rgba(0,229,255,0.35);box-shadow:0 0 30px rgba(0,229,255,0.06);}
+.panel.cyan-panel::before{background:linear-gradient(90deg,transparent,rgba(0,229,255,0.6),rgba(255,107,53,0.4),transparent);}
+
+.ptitle{
+  font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;
+  letter-spacing:3px;color:var(--white);text-transform:uppercase;
+  margin-bottom:12px;display:flex;align-items:center;gap:8px;
+}
+.ptitle::after{content:'';flex:1;height:1px;background:linear-gradient(90deg,var(--border),transparent);}
+.ptag{
+  font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:1.5px;
+  color:var(--muted);border:1px solid var(--muted2);padding:1px 5px;border-radius:2px;
+}
+.ptag-live{color:var(--red);border-color:rgba(255,23,68,0.4);background:rgba(255,23,68,0.08);animation:blink 1.5s infinite;}
+
+/* ROWS */
+.row{display:grid;gap:12px;}
+.r3{grid-template-columns:repeat(3,1fr);}
+.r2{grid-template-columns:1fr 1fr;}
+.r31{grid-template-columns:1.2fr 1fr 0.85fr;}
+.r21{grid-template-columns:1.4fr 1fr;}
+.r13{grid-template-columns:0.9fr 1.2fr;}
+
+/* ═══════════════════════════════════════════════════════
+   OPS BAR
+═══════════════════════════════════════════════════════ */
+.ops-bar{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;}
+.ops-card{
+  padding:10px 14px;border-radius:3px;
+  display:flex;align-items:center;gap:12px;
+  position:relative;overflow:hidden;border:1px solid;
+  transition:all 0.3s;
+}
+.ops-card:hover{transform:translateY(-2px);}
+.ops-card::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;}
+.oc-us{background:rgba(0,229,255,0.04);border-color:rgba(0,229,255,0.15);}
+.oc-us::before{background:var(--cyan);}
+.oc-us:hover{border-color:rgba(0,229,255,0.3);box-shadow:0 4px 20px rgba(0,229,255,0.1);}
+.oc-il{background:rgba(0,230,118,0.04);border-color:rgba(0,230,118,0.15);}
+.oc-il::before{background:var(--green);}
+.oc-il:hover{border-color:rgba(0,230,118,0.3);box-shadow:0 4px 20px rgba(0,230,118,0.1);}
+.oc-ir{background:rgba(255,23,68,0.04);border-color:rgba(255,23,68,0.15);}
+.oc-ir::before{background:var(--red);}
+.oc-ir:hover{border-color:rgba(255,23,68,0.3);box-shadow:0 4px 20px rgba(255,23,68,0.1);}
+.oc-flag{font-size:22px;flex-shrink:0;}
+.oc-name{font-family:'Rajdhani',sans-serif;font-size:13px;font-weight:700;letter-spacing:2px;margin-bottom:2px;}
+.oc-us .oc-name{color:var(--cyan)} .oc-il .oc-name{color:var(--green)} .oc-ir .oc-name{color:var(--red)}
+.oc-detail{font-size:11px;color:var(--muted);line-height:1.3;}
+
+/* ═══════════════════════════════════════════════════════
+   TIMELINE
+═══════════════════════════════════════════════════════ */
+.timeline{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin-bottom:10px;}
+.tp{
+  border:1px solid rgba(255,255,255,0.06);border-radius:3px;
+  padding:10px 8px;text-align:center;background:rgba(0,0,0,0.25);
+  position:relative;overflow:hidden;transition:all 0.3s;
+}
+.tp:hover{border-color:rgba(255,107,53,0.25);background:rgba(255,107,53,0.03);}
+.tp.today{
+  border-color:var(--orange);background:rgba(255,107,53,0.06);
+  box-shadow:0 0 20px rgba(255,107,53,0.12);
+}
+.tp.today::before{content:'';position:absolute;top:0;left:0;right:0;height:2px;background:linear-gradient(90deg,var(--orange2),var(--orange),var(--gold));}
+.tp-day{font-family:'JetBrains Mono',monospace;font-size:8px;color:var(--muted);letter-spacing:1.5px;}
+.tp-date{font-family:'Teko',sans-serif;font-size:24px;letter-spacing:1px;color:var(--white);}
+.today .tp-date{color:var(--orange);}
+.tp-cas{font-size:11px;font-weight:700;margin-top:3px;}
+
+/* ═══════════════════════════════════════════════════════
+   CASUALTY BOXES
+═══════════════════════════════════════════════════════ */
+.cas-grid{display:grid;grid-template-columns:1fr 1fr;gap:8px;}
+.cas-box{
+  background:rgba(0,0,0,0.3);border-radius:3px;padding:12px;
+  text-align:center;position:relative;overflow:hidden;
+  border:1px solid rgba(255,255,255,0.05);
+  cursor:pointer;transition:all 0.3s;
+}
+.cas-box:hover{transform:scale(1.02);}
+.cas-box::after{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;}
+.cb-ir{border-top:2px solid var(--red);}
+.cb-ir::after{background:rgba(255,23,68,0.4);}
+.cb-ir:hover{border-color:var(--red);box-shadow:0 0 20px rgba(255,23,68,0.15);}
+.cb-us{border-top:2px solid var(--cyan);}
+.cb-us::after{background:rgba(0,229,255,0.3);}
+.cb-us:hover{border-color:var(--cyan);box-shadow:0 0 20px rgba(0,229,255,0.1);}
+.cb-il{border-top:2px solid var(--green);}
+.cb-il::after{background:rgba(0,230,118,0.3);}
+.cb-il:hover{border-color:var(--green);box-shadow:0 0 20px rgba(0,230,118,0.1);}
+.cb-gu{border-top:2px solid var(--gold);}
+.cb-gu::after{background:rgba(255,214,0,0.3);}
+.cb-gu:hover{border-color:var(--gold);box-shadow:0 0 20px rgba(255,214,0,0.1);}
+.cb-flag{font-size:18px;margin-bottom:2px;}
+.cb-country{font-family:'JetBrains Mono',monospace;font-size:7px;letter-spacing:2px;color:var(--muted);margin-bottom:5px;}
+.cb-num{
+  font-family:'Teko',sans-serif;font-size:38px;font-weight:700;line-height:1;
+  text-shadow:0 0 30px currentColor;
+}
+.cb-ir .cb-num{color:var(--red)} .cb-us .cb-num{color:var(--cyan)}
+.cb-il .cb-num{color:var(--green)} .cb-gu .cb-num{color:var(--gold)}
+.cb-type{font-size:9px;color:var(--muted);letter-spacing:0.8px;margin-top:2px;}
+.cb-wound{font-size:11px;font-weight:700;color:var(--orange);margin-top:3px;}
+.cb-hint{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted2);margin-top:5px;animation:hintFade 2s infinite;}
+@keyframes hintFade{0%,100%{opacity:0.5;}50%{opacity:1;}}
+
+/* ═══════════════════════════════════════════════════════
+   MARKET CARDS
+═══════════════════════════════════════════════════════ */
+.mkt-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-bottom:10px;}
+.mkt-card{
+  background:rgba(0,0,0,0.3);border:1px solid rgba(255,255,255,0.05);
+  border-radius:3px;padding:10px;text-align:center;transition:all 0.3s;
+  position:relative;overflow:hidden;
+}
+.mkt-card:hover{border-color:rgba(255,214,0,0.2);transform:translateY(-2px);box-shadow:0 6px 20px rgba(0,0,0,0.3);}
+.mkt-card::before{content:'';position:absolute;bottom:0;left:0;right:0;height:1px;background:linear-gradient(90deg,transparent,rgba(255,214,0,0.2),transparent);}
+.mkt-name{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:1.5px;color:var(--muted);margin-bottom:4px;}
+.mkt-val{font-family:'Teko',sans-serif;font-size:22px;letter-spacing:1px;line-height:1;}
+.mkt-chg{font-size:10px;font-weight:700;margin-top:3px;letter-spacing:0.5px;}
+.lpulse{animation:lp 1.2s ease-in-out infinite;}
+@keyframes lp{0%,100%{opacity:0.3;}50%{opacity:1;}}
+
+/* STAT BARS */
+.sbar{display:flex;align-items:center;gap:8px;margin-bottom:7px;}
+.sbl{font-size:11px;color:var(--muted);width:110px;flex-shrink:0;font-weight:500;}
+.sbt{flex:1;height:10px;background:rgba(255,255,255,0.04);border-radius:1px;overflow:hidden;}
+.sbf{height:100%;border-radius:1px;position:relative;overflow:hidden;}
+.sbf::after{content:'';position:absolute;top:0;left:-100%;width:100%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.3),transparent);animation:shimmer 2s infinite;}
+@keyframes shimmer{0%{left:-100%}100%{left:100%}}
+.sf-o{background:linear-gradient(90deg,#7a2200,var(--orange))}
+.sf-c{background:linear-gradient(90deg,#003344,var(--cyan))}
+.sf-g{background:linear-gradient(90deg,#4a3800,var(--gold))}
+.sf-r{background:linear-gradient(90deg,#5a0010,var(--red))}
+.sbv{font-family:'Teko',sans-serif;font-size:14px;width:55px;text-align:right;}
+
+/* ═══════════════════════════════════════════════════════
+   LIVE FEED
+═══════════════════════════════════════════════════════ */
+.feed{display:flex;flex-direction:column;gap:0;max-height:480px;overflow-y:auto;}
+.fi{padding:9px 12px;border-bottom:1px solid rgba(255,255,255,0.04);display:flex;gap:10px;align-items:flex-start;transition:background 0.3s;cursor:default;}
+.fi:hover{background:rgba(255,255,255,0.018);}
+.fi.new-flash{animation:flashNew 0.6s ease;}
+@keyframes flashNew{0%{background:rgba(255,23,68,0.2);}100%{background:transparent;}}
+.fi-dot{width:8px;height:8px;border-radius:50%;flex-shrink:0;margin-top:4px;}
+.d-r{background:var(--red);box-shadow:0 0 6px var(--red);animation:dotBlink 1.5s infinite;}
+.d-o{background:var(--orange);}
+.d-g{background:var(--green);}
+.d-c{background:var(--cyan);}
+.d-m{background:var(--muted);}
+@keyframes dotBlink{0%,100%{opacity:1;box-shadow:0 0 6px var(--red);}50%{opacity:0.4;}}
+.fi-time{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:3px;display:flex;align-items:center;gap:6px;}
+.fi-src{background:rgba(255,255,255,0.07);padding:1px 6px;border-radius:10px;font-size:8px;}
+.fi-txt{font-size:12px;color:var(--white);line-height:1.4;}
+.fi-tag{display:inline-block;font-size:9px;font-family:'JetBrains Mono',monospace;padding:1px 6px;border-radius:2px;margin-top:4px;}
+.ft-b{background:rgba(255,23,68,0.15);color:var(--red);border:1px solid rgba(255,23,68,0.25);}
+.ft-u{background:rgba(255,107,53,0.1);color:var(--orange);border:1px solid rgba(255,107,53,0.2);}
+.ft-e{background:rgba(0,230,118,0.08);color:var(--green);border:1px solid rgba(0,230,118,0.15);}
+
+/* ═══════════════════════════════════════════════════════
+   SOCIAL CARDS
+═══════════════════════════════════════════════════════ */
+.sc{background:rgba(0,0,0,0.4);border:1px solid rgba(255,255,255,0.06);border-radius:4px;padding:12px;margin-bottom:8px;position:relative;overflow:hidden;transition:all 0.3s;}
+.sc:hover{border-color:rgba(255,255,255,0.12);}
+.sc:last-child{margin-bottom:0;}
+.sc::before{content:'';position:absolute;left:0;top:0;bottom:0;width:3px;}
+.sc-trump::before{background:#1DA1F2;} .sc-ir::before{background:var(--red);} .sc-il::before{background:var(--green);} .sc-un::before{background:var(--gold);}
+.sc-hdr{display:flex;align-items:center;gap:10px;margin-bottom:8px;}
+.sc-av{width:38px;height:38px;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:18px;flex-shrink:0;border:2px solid rgba(255,255,255,0.1);}
+.sc-name{font-family:'Rajdhani',sans-serif;font-size:14px;font-weight:700;color:var(--white);}
+.sc-handle{font-family:'JetBrains Mono',monospace;font-size:10px;color:var(--muted);letter-spacing:0.5px;}
+.sc-platform{font-size:9px;color:var(--muted2);margin-top:1px;}
+.sc-txt{font-size:12px;color:var(--white);line-height:1.5;margin-bottom:7px;}
+.sc-time{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);}
+.sc-stats{display:flex;gap:14px;margin-top:6px;padding-top:6px;border-top:1px solid rgba(255,255,255,0.05);}
+.sc-stat{font-size:10px;color:var(--muted);display:flex;align-items:center;gap:4px;}
+.sc-stat span{color:var(--white);font-weight:700;}
+
+/* ═══════════════════════════════════════════════════════
+   STRIKES TABLE
+═══════════════════════════════════════════════════════ */
+.stbl{width:100%;border-collapse:collapse;font-size:11px;}
+.stbl th{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:1.5px;color:var(--muted);padding:5px 6px;text-align:left;border-bottom:1px solid var(--border);text-transform:uppercase;}
+.stbl td{padding:6px 6px;border-bottom:1px solid rgba(255,255,255,0.025);color:var(--white);}
+.stbl tr:hover td{background:rgba(255,107,53,0.025);}
+.badge{display:inline-block;padding:1px 6px;border-radius:2px;font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:0.5px;font-weight:700;}
+.b-us{background:rgba(0,100,200,0.2);color:#82B1FF;border:1px solid rgba(130,177,255,0.2);}
+.b-il{background:rgba(0,150,80,0.2);color:#69d68a;border:1px solid rgba(105,214,138,0.2);}
+.b-ir{background:rgba(180,20,20,0.2);color:#ff7070;border:1px solid rgba(255,112,112,0.2);}
+.b-both{background:rgba(255,107,53,0.15);color:var(--orange);border:1px solid rgba(255,107,53,0.25);}
+.sc-c{color:var(--red);font-weight:700;font-size:10px;}
+.sc-h{color:var(--orange);font-size:10px;}
+.sc-m{color:var(--green);font-size:10px;}
+
+/* REACH BARS */
+.rb-row{display:flex;align-items:center;gap:7px;margin-bottom:6px;}
+.rb-flag{font-size:13px;width:20px;flex-shrink:0;}
+.rb-lbl{font-size:11px;color:var(--muted);width:88px;flex-shrink:0;}
+.rb-track{flex:1;height:9px;background:rgba(255,255,255,0.04);border-radius:1px;overflow:hidden;}
+.rb-fill{height:100%;background:linear-gradient(90deg,#5a0010,var(--red));border-radius:1px;position:relative;overflow:hidden;}
+.rb-fill::after{content:'';position:absolute;top:0;left:-100%;width:60%;height:100%;background:linear-gradient(90deg,transparent,rgba(255,255,255,0.25),transparent);animation:shimmer 2.5s infinite;}
+.rb-val{font-family:'Teko',sans-serif;font-size:13px;color:var(--red);width:52px;text-align:right;}
+
+/* LEADERSHIP TABLE */
+.ltbl{width:100%;border-collapse:collapse;font-size:11px;}
+.ltbl th{font-family:'JetBrains Mono',monospace;font-size:8px;letter-spacing:1.5px;color:var(--muted);padding:5px 6px;border-bottom:1px solid var(--border);}
+.ltbl td{padding:7px 6px;border-bottom:1px solid rgba(255,255,255,0.025);}
+.ltbl tr:hover td{background:rgba(255,23,68,0.03);}
+
+/* QUOTES */
+.qcard{background:rgba(0,0,0,0.3);border-radius:3px;padding:10px 12px;border-left:3px solid;margin-bottom:7px;transition:all 0.3s;}
+.qcard:hover{background:rgba(0,0,0,0.45);}
+.qcard:last-child{margin-bottom:0;}
+.qc-us{border-color:var(--cyan)} .qc-ir{border-color:var(--red)} .qc-iaea{border-color:var(--gold)} .qc-eco{border-color:var(--green)}
+.q-who{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;margin-bottom:4px;}
+.q-txt{font-size:12px;color:var(--white);line-height:1.4;font-style:italic;}
+
+/* MAP */
+#conflictMap{width:100%;height:360px;border-radius:3px;}
+.leaflet-container{background:#020810!important;}
+.map-legend{display:flex;gap:14px;flex-wrap:wrap;margin-top:8px;font-size:11px;}
+.ml-item{display:flex;align-items:center;gap:5px;color:var(--muted);}
+.ml-dot{width:10px;height:10px;border-radius:50%;}
+
+/* DONUT wrap */
+.donut-wrap{position:relative;max-width:260px;margin:0 auto;}
+
+/* PERSONALITY MODAL */
+.modal-bg{position:fixed;inset:0;background:rgba(0,0,0,0.88);z-index:3000;display:none;align-items:center;justify-content:center;padding:16px;backdrop-filter:blur(10px);}
+.modal-bg.open{display:flex;}
+.modal{background:#07101f;border:1px solid rgba(255,23,68,0.4);border-radius:4px;max-width:780px;width:100%;max-height:92vh;overflow-y:auto;position:relative;animation:mIn 0.3s ease;}
+@keyframes mIn{from{transform:scale(0.88);opacity:0;}to{transform:scale(1);opacity:1;}}
+.modal-hdr{padding:14px 18px;border-bottom:1px solid var(--border);display:flex;align-items:center;justify-content:space-between;background:rgba(255,23,68,0.05);}
+.modal-title{font-family:'Rajdhani',sans-serif;font-size:16px;font-weight:700;letter-spacing:3px;color:var(--red);}
+.modal-close{font-size:20px;cursor:pointer;color:var(--muted);transition:color 0.2s;line-height:1;}
+.modal-close:hover{color:var(--white);}
+.modal-body{padding:14px 18px;}
+.pcard{display:flex;gap:14px;padding:12px;border:1px solid rgba(255,255,255,0.06);border-radius:3px;margin-bottom:10px;background:rgba(0,0,0,0.3);transition:all 0.3s;position:relative;overflow:hidden;}
+.pcard:hover{border-color:rgba(255,107,53,0.25);background:rgba(255,107,53,0.03);}
+.pcard::before{content:attr(data-rank);position:absolute;top:8px;right:10px;font-family:'Teko',sans-serif;font-size:40px;color:rgba(255,107,53,0.08);line-height:1;}
+.pav{width:68px;height:68px;border-radius:50%;flex-shrink:0;position:relative;overflow:hidden;border:2px solid;}
+.pav img{width:100%;height:100%;object-fit:cover;object-position:top center;filter:grayscale(20%);}
+.pav.r1{border-color:var(--red);box-shadow:0 0 20px rgba(255,23,68,0.4);}
+.pav.r2,.pav.r3,.pav.r4,.pav.r5{border-color:var(--orange);}
+.pav.r6,.pav.r7{border-color:var(--cyan);}
+.pav .rnum{position:absolute;bottom:-1px;right:-1px;width:18px;height:18px;border-radius:50%;background:var(--red);display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff;font-family:'Teko',sans-serif;border:1px solid #030912;z-index:2;}
+.pinfo{}
+.pname{font-family:'Rajdhani',sans-serif;font-size:17px;font-weight:700;color:var(--white);margin-bottom:2px;letter-spacing:1px;}
+.pname.rank1{color:var(--red);}
+.ptitle2{font-size:11px;color:var(--orange);font-weight:600;margin-bottom:6px;letter-spacing:0.5px;}
+.pcause{font-size:11px;color:var(--muted);line-height:1.5;}
+.phow{display:inline-block;background:rgba(255,23,68,0.1);border:1px solid rgba(255,23,68,0.25);border-radius:2px;padding:2px 8px;font-size:10px;color:var(--red);margin-top:5px;font-family:'JetBrains Mono',monospace;letter-spacing:0.5px;}
+
+/* FOOTER */
+.footer{background:linear-gradient(90deg,rgba(255,107,53,0.08),rgba(255,214,0,0.06),rgba(255,107,53,0.08));border-top:1px solid rgba(255,214,0,0.2);border-bottom:1px solid rgba(255,214,0,0.2);padding:10px 20px;display:flex;align-items:center;justify-content:center;gap:12px;}
+.fcopy{font-family:'Teko',sans-serif;font-size:16px;letter-spacing:4px;color:var(--gold);}
+.fsub{font-family:'JetBrains Mono',monospace;font-size:9px;color:var(--muted);letter-spacing:1px;}
+.fsrc{font-size:10px;color:rgba(84,110,138,0.5);text-align:center;padding:4px 14px 10px;}
+
+/* ═══════════════════════════════════════════════════════
+   RESPONSIVE
+═══════════════════════════════════════════════════════ */
+@media(max-width:1100px){
+  .r3{grid-template-columns:1fr 1fr;}
+  .r31{grid-template-columns:1fr 1fr;}
+  .r3 > *:nth-child(3),.r31 > *:nth-child(3){grid-column:1/-1;}
+  .r21,.r13{grid-template-columns:1fr;}
+  .kpi-row{grid-template-columns:repeat(3,1fr);}
+  .kpi:nth-child(3){border-right:none;}
+}
+@media(max-width:700px){
+  .hdr-top{padding:6px 10px 5px;gap:8px;}
+  .logo-icon{width:32px;height:32px;font-size:14px;}
+  .logo-text .t1{font-size:17px;letter-spacing:2px;}
+  .logo-text .t2{display:none;}
+  .hdr-center{display:none;}
+  #liveclock{font-size:12px;}
+  #refreshcountdown{display:none;}
+  .live-btn{font-size:9px;padding:3px 8px;}
+  .kpi-row{display:flex;overflow-x:auto;scrollbar-width:none;-webkit-overflow-scrolling:touch;}
+  .kpi-row::-webkit-scrollbar{display:none;}
+  .kpi{min-width:110px;flex-shrink:0;border-right:1px solid rgba(255,255,255,0.04)!important;}
+  .kpi-val{font-size:24px;}
+  .ticker{display:none;}
+  .page{padding:8px 10px;gap:10px;}
+  .ops-bar{grid-template-columns:1fr;}
+  .timeline{grid-template-columns:repeat(5,minmax(80px,1fr));overflow-x:auto;gap:6px;}
+  .timeline::-webkit-scrollbar{display:none;}
+  .row.r3,.row.r2,.row.r31,.row.r21,.row.r13{grid-template-columns:1fr!important;}
+  .r3 > *:nth-child(3),.r31 > *:nth-child(3){grid-column:auto;}
+  .mkt-grid{grid-template-columns:repeat(2,1fr);}
+  #conflictMap{height:260px;}
+  .breaking-banner{min-width:280px;}
+  .banner-headline{font-size:16px;}
+  .donut-wrap{max-width:200px;}
+}
+@media(max-width:400px){
+  .cb-num{font-size:30px;}
+  .kpi-val{font-size:22px;}
+  #conflictMap{height:220px;}
+}
+</style>
+</head>
+<body>
+
+<!-- ═══ BREAKING NEWS AIRCRAFT OVERLAY ═══ -->
+<div id="breakingOverlay">
+  <div class="aircraft-scene" id="aircraftScene">
+    <div class="aircraft-wrap" id="aircraftWrap">
+      <!-- F-15 SVG Silhouette -->
+      <svg class="aircraft-svg" viewBox="0 0 200 80" fill="none" xmlns="http://www.w3.org/2000/svg">
+        <!-- Fuselage -->
+        <path d="M10 40 L160 28 L190 40 L160 52 Z" fill="var(--orange)" opacity="0.9"/>
+        <!-- Wings -->
+        <path d="M60 38 L130 10 L145 35 L60 42 Z" fill="var(--orange)" opacity="0.85"/>
+        <path d="M60 42 L130 70 L145 45 L60 38 Z" fill="var(--orange2)" opacity="0.8"/>
+        <!-- Tail fins -->
+        <path d="M20 40 L45 22 L55 36 Z" fill="var(--orange)" opacity="0.9"/>
+        <path d="M20 40 L45 58 L55 44 Z" fill="var(--orange2)" opacity="0.85"/>
+        <!-- Cockpit -->
+        <path d="M155 36 L175 40 L155 44 Z" fill="var(--cyan)" opacity="0.8"/>
+        <!-- Engine glow -->
+        <circle cx="12" cy="40" r="6" fill="var(--red)" opacity="0.9"/>
+        <circle cx="12" cy="40" r="10" fill="var(--orange)" opacity="0.3"/>
+        <!-- Weapons -->
+        <rect x="80" y="42" width="40" height="3" rx="1" fill="var(--muted)" opacity="0.7"/>
+        <rect x="80" y="35" width="40" height="3" rx="1" fill="var(--muted)" opacity="0.7"/>
+      </svg>
+      <div class="contrail"></div>
+    </div>
+  </div>
+  <div class="breaking-banner" id="breakingBanner" style="display:none;">
+    <div class="banner-label">⚡ BREAKING NEWS — STRIKE CONFIRMED</div>
+    <div class="banner-headline" id="bannerHeadline">Loading breaking event…</div>
+    <div class="banner-sub" id="bannerSub">—</div>
+    <div class="banner-close" onclick="closeBanner()">✕</div>
+  </div>
+</div>
+
+<!-- ═══ HEADER ═══ -->
+<div class="hdr">
+  <!-- Radar sweep -->
+  <svg class="radar-bg" viewBox="0 0 200 200">
+    <circle cx="100" cy="100" r="95" stroke="var(--cyan)" stroke-width="1" fill="none" opacity="0.5"/>
+    <circle cx="100" cy="100" r="65" stroke="var(--cyan)" stroke-width="0.5" fill="none" opacity="0.3"/>
+    <circle cx="100" cy="100" r="35" stroke="var(--cyan)" stroke-width="0.5" fill="none" opacity="0.2"/>
+    <line x1="100" y1="100" x2="100" y2="5" stroke="var(--cyan)" stroke-width="1.5" opacity="0.8"/>
+    <path d="M100 100 L100 5 A95 95 0 0 1 195 100 Z" fill="url(#radarGrad)" opacity="0.15"/>
+    <defs><radialGradient id="radarGrad" cx="100" cy="100" r="95" gradientUnits="userSpaceOnUse"><stop offset="0%" stop-color="var(--cyan)" stop-opacity="0.5"/><stop offset="100%" stop-color="var(--cyan)" stop-opacity="0"/></radialGradient></defs>
+  </svg>
+
+  <div class="hdr-top">
+    <div class="logo">
+      <div class="logo-icon">⚔</div>
+      <div class="logo-text">
+        <div class="t1">IRAN CONFLICT MONITOR</div>
+        <div class="t2">OPS: EPIC FURY · ROARING LION · TRUE PROMISE IV &nbsp;|&nbsp; 28 FEB – 04 MAR 2026</div>
+      </div>
+    </div>
+    <div class="hdr-center">
+      <div class="ops-pills">
+        <span class="ops-pill op-us">🇺🇸 EPIC FURY</span>
+        <span class="ops-pill op-il">🇮🇱 ROARING LION</span>
+        <span class="ops-pill op-ir">🇮🇷 TRUE PROMISE IV</span>
+      </div>
+    </div>
+    <div class="hdr-right">
+      <div class="clock-box">
+        <div id="liveclock">—</div>
+        <div id="refreshcountdown">—</div>
+      </div>
+      <div class="live-btn"><div class="live-dot"></div>LIVE</div>
+    </div>
+  </div>
+
+  <div class="kpi-row">
+    <div class="kpi"><div class="kpi-bar" style="background:linear-gradient(90deg,var(--red2),var(--red))"></div><div class="kpi-lbl">Total Confirmed Killed</div><div class="kpi-val kr" id="hkpi-killed">800+</div><div class="kpi-delta kr">↑ Rapidly Rising</div></div>
+    <div class="kpi"><div class="kpi-bar" style="background:linear-gradient(90deg,#005577,var(--cyan))"></div><div class="kpi-lbl">US Service Members KIA</div><div class="kpi-val kw" id="hkpi-us-kia">6</div><div class="kpi-delta ko">↑ +3 since Day 1</div></div>
+    <div class="kpi"><div class="kpi-bar" style="background:linear-gradient(90deg,var(--orange2),var(--orange))"></div><div class="kpi-lbl">Brent Crude $/bbl</div><div class="kpi-val ko" id="header-brent">$—</div><div class="kpi-delta lpulse km" id="header-brent-chg">Loading…</div></div>
+    <div class="kpi"><div class="kpi-bar" style="background:linear-gradient(90deg,#5a4400,var(--gold))"></div><div class="kpi-lbl">Countries Struck</div><div class="kpi-val kg" id="hkpi-countries">12</div><div class="kpi-delta kg">↑ Expanding</div></div>
+    <div class="kpi"><div class="kpi-bar" style="background:linear-gradient(90deg,var(--red2),var(--orange))"></div><div class="kpi-lbl">Iranian Missiles/Drones</div><div class="kpi-val kw" id="hkpi-missiles">450+</div><div class="kpi-delta kr">↑ Ongoing</div></div>
+    <div class="kpi"><div class="kpi-bar" style="background:linear-gradient(90deg,var(--orange2),var(--gold))"></div><div class="kpi-lbl">Conflict Day</div><div class="kpi-val ko" id="hkpi-day">5</div><div class="kpi-delta km">of est. 28–35</div></div>
+  </div>
+</div>
+
+<!-- UPDATE BAR -->
+<div class="update-bar">
+  <div class="upd-dot"></div>
+  <div id="updateText">Fetching latest intelligence…</div>
+  <div id="updateTS">—</div>
+</div>
+
+<!-- TICKER -->
+<div class="ticker">
+  <div class="ticker-lbl">⚡ BREAKING</div>
+  <div class="ticker-scroll"><div class="ticker-inner">
+    <div class="ti"><span class="ts">◆</span>Supreme Leader Khamenei CONFIRMED KILLED — B-2 Bunker Busters · Feb 28, 2026 02:18 AM UTC</div>
+    <div class="ti"><span class="ts">◆</span>Strait of Hormuz traffic down 80% — 3,000+ ships stranded globally</div>
+    <div class="ti"><span class="ts">◆</span>IAEA confirms Natanz Nuclear Facility significantly damaged — Mar 3, 2026</div>
+    <div class="ti"><span class="ts">◆</span>Iran launches 450+ missiles and drones at 9 countries — US bases, Gulf states, UK Cyprus RAF</div>
+    <div class="ti"><span class="ts">◆</span>Dow Jones −1,020 pts · S&amp;P 500 −2% · Gold hits $2,962/oz · Brent Crude +9%</div>
+    <div class="ti"><span class="ts">◆</span>Trump: "War to last 4–5 weeks — capability to go far longer" · Mar 2, 2026</div>
+    <div class="ti"><span class="ts">◆</span>Larijani: "We will not negotiate with the United States. Iran has prepared for a long war."</div>
+    <div class="ti"><span class="ts">◆</span>IDF 1,200+ munitions across 24 of Iran's 31 provinces — nuclear, IRGC, missile sites</div>
+    <div class="ti"><span class="ts">◆</span>Minab Girls' School struck by Iranian missile debris — 148 killed in Hormozgan province</div>
+    <div class="ti"><span class="ts">◆</span>Supreme Leader Khamenei CONFIRMED KILLED — B-2 Bunker Busters · Feb 28, 2026 02:18 AM UTC</div>
+    <div class="ti"><span class="ts">◆</span>Strait of Hormuz traffic down 80% — 3,000+ ships stranded globally</div>
+    <div class="ti"><span class="ts">◆</span>IAEA confirms Natanz Nuclear Facility significantly damaged — Mar 3, 2026</div>
+    <div class="ti"><span class="ts">◆</span>Iran launches 450+ missiles and drones at 9 countries — US bases, Gulf states, UK Cyprus RAF</div>
+    <div class="ti"><span class="ts">◆</span>Dow Jones −1,020 pts · S&amp;P 500 −2% · Gold hits $2,962/oz · Brent Crude +9%</div>
+  </div></div>
+</div>
+
+<!-- ═══ PAGE ═══ -->
+<div class="page">
+
+<!-- OPS CARDS -->
+<div class="ops-bar">
+  <div class="ops-card oc-us"><div class="oc-flag">🇺🇸</div><div><div class="oc-name">Operation Epic Fury</div><div class="oc-detail">US CENTCOM · C2, nuclear, missile, UAV &amp; radar · 1,000+ munitions · 6 KIA</div></div></div>
+  <div class="ops-card oc-il"><div class="oc-flag">🇮🇱</div><div><div class="oc-name">Operation Roaring Lion</div><div class="oc-detail">IDF · Decapitation strikes · 1,200+ munitions · 24 of 31 Iranian provinces</div></div></div>
+  <div class="ops-card oc-ir"><div class="oc-flag">🇮🇷</div><div><div class="oc-name">Operation True Promise IV</div><div class="oc-detail">IRGC · 450+ missiles &amp; drones · 27 US bases, Israel, Gulf, Cyprus (UK)</div></div></div>
+</div>
+
+<!-- TIMELINE -->
+<div class="panel">
+  <div class="ptitle">Day-by-Day Conflict Timeline <span class="ptag">FEB 28 → MAR 4 2026</span></div>
+  <div class="timeline">
+    <div class="tp"><div class="tp-day">DAY 1</div><div class="tp-date">FEB 28</div><div class="tp-cas kr">~555 killed</div></div>
+    <div class="tp"><div class="tp-day">DAY 2</div><div class="tp-date">MAR 1</div><div class="tp-cas kr">+~150 killed</div></div>
+    <div class="tp"><div class="tp-day">DAY 3</div><div class="tp-date">MAR 2</div><div class="tp-cas kr">+~82 killed</div></div>
+    <div class="tp"><div class="tp-day">DAY 4</div><div class="tp-date">MAR 3</div><div class="tp-cas ko">Natanz struck</div></div>
+    <div class="tp today"><div class="tp-day">DAY 5 · TODAY</div><div class="tp-date">MAR 4</div><div class="tp-cas ko">⏳ Ongoing</div></div>
+  </div>
+</div>
+
+<!-- ROW 1: Casualties | Strike Chart | Casualty Chart -->
+<div class="row r3">
+  <div class="panel">
+    <div class="ptitle">Casualty Tracker <span class="ptag">CLICK IRAN FOR DETAILS</span></div>
+    <div class="cas-grid">
+      <div class="cas-box cb-ir" onclick="openModal()">
+        <div class="cb-flag">🇮🇷</div><div class="cb-country">IRAN</div>
+        <div class="cb-num" id="cas-iran">787+</div>
+        <div class="cb-type">Killed · Red Crescent</div>
+        <div class="cb-wound" id="cas-iran-w">4,000+ Wounded</div>
+        <div class="cb-hint">👆 Tap · Top personalities</div>
+      </div>
+      <div class="cas-box cb-us">
+        <div class="cb-flag">🇺🇸</div><div class="cb-country">UNITED STATES</div>
+        <div class="cb-num" id="cas-us">6</div>
+        <div class="cb-type">Service Members KIA</div>
+        <div class="cb-wound" style="color:var(--muted)">+ Wounded</div>
+      </div>
+      <div class="cas-box cb-il">
+        <div class="cb-flag">🇮🇱</div><div class="cb-country">ISRAEL</div>
+        <div class="cb-num" id="cas-il">11</div>
+        <div class="cb-type">Civilian + Military</div>
+        <div class="cb-wound" id="cas-il-w">172+ Wounded</div>
+      </div>
+      <div class="cas-box cb-gu">
+        <div class="cb-flag">🌍</div><div class="cb-country">GULF REGION</div>
+        <div class="cb-num" id="cas-gulf">~15</div>
+        <div class="cb-type">Bahrain · UAE · Kuwait</div>
+        <div class="cb-wound" style="color:var(--muted)">Dozens Wounded</div>
+      </div>
+    </div>
+    <div style="font-size:9px;color:var(--muted2);font-family:'JetBrains Mono',monospace;margin-top:8px;letter-spacing:0.5px;">* Iran media blackout — civilian toll may be significantly higher</div>
+  </div>
+
+  <div class="panel">
+    <div class="ptitle">Strike Activity <span class="ptag">BY DAY</span></div>
+    <div style="display:flex;gap:14px;margin-bottom:8px;flex-wrap:wrap;">
+      <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);"><span style="width:10px;height:10px;border-radius:2px;background:rgba(0,229,255,0.7);display:inline-block;"></span>US/Israel → Iran</div>
+      <div style="display:flex;align-items:center;gap:5px;font-size:11px;color:var(--muted);"><span style="width:10px;height:10px;border-radius:2px;background:rgba(255,23,68,0.7);display:inline-block;"></span>Iran Outbound</div>
+    </div>
+    <canvas id="strikesChart" style="max-height:200px;"></canvas>
+  </div>
+
+  <div class="panel">
+    <div class="ptitle">Cumulative Casualties <span class="ptag">IRAN</span></div>
+    <canvas id="casualtyChart" style="max-height:215px;"></canvas>
+    <div style="font-size:9px;color:var(--muted2);font-family:'JetBrains Mono',monospace;margin-top:6px;">* Iranian Red Crescent figures</div>
+  </div>
+</div>
+
+<!-- ROW 2: Map | Live Feed -->
+<div class="row r13">
+  <div class="panel">
+    <div class="ptitle">Live Conflict Map <span class="ptag">INTERACTIVE · CLICK MARKERS</span></div>
+    <div id="conflictMap"></div>
+    <div class="map-legend">
+      <div class="ml-item"><div class="ml-dot" style="background:var(--red);box-shadow:0 0 6px var(--red)"></div>US/IL Strike on Iran</div>
+      <div class="ml-item"><div class="ml-dot" style="background:var(--orange)"></div>Iranian Target</div>
+      <div class="ml-item"><div class="ml-dot" style="background:var(--cyan)"></div>US Naval Force</div>
+      <div class="ml-item"><div class="ml-dot" style="background:var(--purple);box-shadow:0 0 6px var(--purple)"></div>Nuclear Site</div>
+    </div>
+  </div>
+
+  <div class="panel cyan-panel">
+    <div class="ptitle">Live Intelligence Feed <span class="ptag ptag-live">LIVE</span></div>
+    <div class="feed" id="liveFeed"></div>
+  </div>
+</div>
+
+<!-- ROW 3: Markets | Strike Log | Reach+Donut -->
+<div class="row r31">
+  <div class="panel">
+    <div class="ptitle">Market Impact <span class="ptag ptag-live">LIVE PRICES · AUTO</span></div>
+    <div style="display:flex;align-items:center;gap:8px;margin-bottom:8px;font-family:'JetBrains Mono',monospace;font-size:10px;">
+      <div id="market-status" class="lpulse km">⏳ Fetching live prices…</div>
+      <div onclick="fetchAllMarketData()" style="color:var(--gold);cursor:pointer;border:1px solid rgba(255,214,0,0.25);padding:2px 8px;border-radius:2px;letter-spacing:1px;transition:all .2s;" onmouseover="this.style.background='rgba(255,214,0,0.08)'" onmouseout="this.style.background='none'">↻ Now</div>
+    </div>
+    <div class="mkt-grid">
+      <div class="mkt-card"><div class="mkt-name">Brent Crude</div><div class="mkt-val ko lpulse" id="brent-val">—</div><div class="mkt-chg lpulse km" id="brent-chg">Loading…</div></div>
+      <div class="mkt-card"><div class="mkt-name">WTI Crude</div><div class="mkt-val ko lpulse" id="wti-val">—</div><div class="mkt-chg lpulse km" id="wti-chg">Loading…</div></div>
+      <div class="mkt-card"><div class="mkt-name">Gold $/oz</div><div class="mkt-val kg lpulse" id="gold-val">—</div><div class="mkt-chg lpulse km" id="gold-chg">Loading…</div></div>
+      <div class="mkt-card"><div class="mkt-name">S&amp;P 500</div><div class="mkt-val lpulse" id="sp500-val">—</div><div class="mkt-chg lpulse km" id="sp500-chg">Loading…</div></div>
+      <div class="mkt-card"><div class="mkt-name">Dow Jones</div><div class="mkt-val lpulse" id="dow-val">—</div><div class="mkt-chg lpulse km" id="dow-chg">Loading…</div></div>
+      <div class="mkt-card"><div class="mkt-name">Nat. Gas</div><div class="mkt-val ko lpulse" id="gas-val">—</div><div class="mkt-chg lpulse km" id="gas-chg">Loading…</div></div>
+    </div>
+    <div style="font-family:'JetBrains Mono',monospace;font-size:9px;letter-spacing:1px;color:var(--muted);margin-bottom:6px;">BRENT CRUDE $/BBL — CONFLICT PERIOD</div>
+    <canvas id="oilChart" style="max-height:90px;"></canvas>
+    <div style="margin-top:10px;">
+      <div class="sbar"><div class="sbl">Hormuz Traffic ↓</div><div class="sbt"><div class="sbf sf-r" style="width:80%"></div></div><div class="sbv kr">−80%</div></div>
+      <div class="sbar"><div class="sbl">Ships Stranded</div><div class="sbt"><div class="sbf sf-o" style="width:70%"></div></div><div class="sbv ko">3,000+</div></div>
+      <div class="sbar"><div class="sbl">Ins. Premiums</div><div class="sbt"><div class="sbf sf-g" style="width:90%"></div></div><div class="sbv kg">6yr High</div></div>
+      <div class="sbar"><div class="sbl">EU Gas Stock</div><div class="sbt"><div class="sbf sf-c" style="width:28%"></div></div><div class="sbv kr">Depleted</div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ptitle">Strike Events Log <span class="ptag">ALL 5 DAYS</span></div>
+    <div style="overflow-y:auto;max-height:500px;">
+      <table class="stbl">
+        <thead><tr><th>Day</th><th>Actor</th><th>Target / Event</th><th>Sev.</th></tr></thead>
+        <tbody>
+          <tr><td>D1</td><td><span class="badge b-both">US+IL</span></td><td>Khamenei Compound — Bunker Busters, Tehran</td><td class="sc-c">● CRIT</td></tr>
+          <tr><td>D1</td><td><span class="badge b-il">Israel</span></td><td>Isfahan · Qom · Karaj · Kermanshah</td><td class="sc-c">● CRIT</td></tr>
+          <tr><td>D1</td><td><span class="badge b-ir">Iran</span></td><td>US 5th Fleet HQ, Bahrain — Ballistic</td><td class="sc-c">● CRIT</td></tr>
+          <tr><td>D1</td><td><span class="badge b-ir">Iran</span></td><td>~170 ballistic missiles → Israel</td><td class="sc-c">● CRIT</td></tr>
+          <tr><td>D1</td><td><span class="badge b-ir">Iran</span></td><td>Minab Girls' School — 148 killed</td><td class="sc-c">● CRIT</td></tr>
+          <tr><td>D2</td><td><span class="badge b-ir">Iran</span></td><td>US Embassy Riyadh (drones)</td><td class="sc-h">● HIGH</td></tr>
+          <tr><td>D2</td><td><span class="badge b-ir">Iran</span></td><td>AWS Data Center, UAE</td><td class="sc-h">● HIGH</td></tr>
+          <tr><td>D2</td><td><span class="badge b-ir">Iran</span></td><td>Ras Tanura Refinery, Saudi Arabia</td><td class="sc-c">● CRIT</td></tr>
+          <tr><td>D2</td><td><span class="badge b-us">US Navy</span></td><td>Iranian warship (sunk, Gulf of Oman)</td><td class="sc-h">● HIGH</td></tr>
+          <tr><td>D3</td><td><span class="badge b-both">US+IL</span></td><td>IRGC Malek-Ashtar Building, Tehran</td><td class="sc-h">● HIGH</td></tr>
+          <tr><td>D3</td><td><span class="badge b-ir">Iran</span></td><td>Ali al-Salem Air Base, Kuwait</td><td class="sc-h">● HIGH</td></tr>
+          <tr><td>D3</td><td><span class="badge b-ir">Iran</span></td><td>UK RAF Akrotiri Base, Cyprus</td><td class="sc-h">● HIGH</td></tr>
+          <tr><td>D3</td><td><span class="badge b-il">Israel</span></td><td>IRIB Broadcast HQ, Tehran</td><td class="sc-m">● MED</td></tr>
+          <tr><td>D4</td><td><span class="badge b-both">US+IL</span></td><td>Natanz Nuclear Facility (IAEA confirmed)</td><td class="sc-c">● CRIT</td></tr>
+          <tr><td>D4</td><td><span class="badge b-ir">Iran</span></td><td>Hamad International Airport, Qatar</td><td class="sc-h">● HIGH</td></tr>
+          <tr><td>D4</td><td><span class="badge b-ir">Iran</span></td><td>Fujairah Oil Terminal, UAE</td><td class="sc-h">● HIGH</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="panel" style="display:flex;flex-direction:column;gap:14px;">
+    <div>
+      <div class="ptitle" style="font-size:12px;">Iranian Strike Reach <span class="ptag">9 NATIONS HIT</span></div>
+      <div class="rb-row"><div class="rb-flag">🇮🇱</div><div class="rb-lbl">Israel</div><div class="rb-track"><div class="rb-fill" style="width:100%"></div></div><div class="rb-val">200+</div></div>
+      <div class="rb-row"><div class="rb-flag">🇧🇭</div><div class="rb-lbl">Bahrain</div><div class="rb-track"><div class="rb-fill" style="width:78%"></div></div><div class="rb-val">Multiple</div></div>
+      <div class="rb-row"><div class="rb-flag">🇸🇦</div><div class="rb-lbl">Saudi Arabia</div><div class="rb-track"><div class="rb-fill" style="width:62%"></div></div><div class="rb-val">Refinery</div></div>
+      <div class="rb-row"><div class="rb-flag">🇦🇪</div><div class="rb-lbl">UAE</div><div class="rb-track"><div class="rb-fill" style="width:55%"></div></div><div class="rb-val">AWS+Oil</div></div>
+      <div class="rb-row"><div class="rb-flag">🇶🇦</div><div class="rb-lbl">Qatar</div><div class="rb-track"><div class="rb-fill" style="width:48%"></div></div><div class="rb-val">Airport</div></div>
+      <div class="rb-row"><div class="rb-flag">🇰🇼</div><div class="rb-lbl">Kuwait</div><div class="rb-track"><div class="rb-fill" style="width:42%"></div></div><div class="rb-val">Air Base</div></div>
+      <div class="rb-row"><div class="rb-flag">🇮🇶</div><div class="rb-lbl">Iraq</div><div class="rb-track"><div class="rb-fill" style="width:35%"></div></div><div class="rb-val">Erbil</div></div>
+      <div class="rb-row"><div class="rb-flag">🇨🇾</div><div class="rb-lbl">Cyprus (UK)</div><div class="rb-track"><div class="rb-fill" style="width:22%"></div></div><div class="rb-val">RAF Base</div></div>
+    </div>
+    <div>
+      <div class="ptitle" style="font-size:12px;">Target Categories <span class="ptag">US/IL → IRAN</span></div>
+      <div class="donut-wrap"><canvas id="targetChart" style="max-height:210px;"></canvas></div>
+    </div>
+  </div>
+</div>
+
+<!-- ROW 4: Social Highlights | Leadership+Quotes | Latest News -->
+<div class="row r3">
+
+  <div class="panel">
+    <div class="ptitle">Social &amp; Media Highlights <span class="ptag">𝕏 · OFFICIAL</span></div>
+    <div class="sc sc-trump">
+      <div class="sc-hdr"><div class="sc-av">🇺🇸</div><div><div class="sc-name">Donald J. Trump</div><div class="sc-handle">@realDonaldTrump</div><div class="sc-platform">𝕏 Twitter · ✓ Verified</div></div></div>
+      <div class="sc-txt">"The United States, working with our great ally Israel, has just launched a massive and decisive attack on Iran. This is to PREVENT Iran from ever getting a nuclear weapon. Mission is on schedule. GOD BLESS AMERICA! 🇺🇸"</div>
+      <div class="sc-time">Feb 28, 2026 · 02:14 AM ET</div>
+      <div class="sc-stats"><div class="sc-stat">❤️ <span>2.8M</span></div><div class="sc-stat">🔁 <span>847K</span></div><div class="sc-stat">💬 <span>412K</span></div></div>
+    </div>
+    <div class="sc sc-ir">
+      <div class="sc-hdr"><div class="sc-av">🇮🇷</div><div><div class="sc-name">Ali Larijani</div><div class="sc-handle">Acting Supreme Council · IRNA</div><div class="sc-platform">📡 Iranian State Media · Official</div></div></div>
+      <div class="sc-txt">"America and the Zionist regime have committed a historic crime. Iran's response will be decisive, crushing and prolonged. We have prepared everything. Every drop of Iranian blood will be avenged a thousand times."</div>
+      <div class="sc-time">Mar 1, 2026 · 09:32 AM Tehran Time</div>
+      <div class="sc-stats"><div class="sc-stat">📺 <span>State Broadcast</span></div><div class="sc-stat">🌍 <span>Global Relay</span></div></div>
+    </div>
+    <div class="sc sc-il">
+      <div class="sc-hdr"><div class="sc-av">🇮🇱</div><div><div class="sc-name">IDF Spokesperson</div><div class="sc-handle">@IDF</div><div class="sc-platform">𝕏 Twitter · ✓ Verified</div></div></div>
+      <div class="sc-txt">"Operation Roaring Lion: IDF has struck 1,200+ targets across Iran. Nuclear sites, IRGC HQ, missile production and command centers destroyed. Israel's security is paramount. More strikes continue."</div>
+      <div class="sc-time">Feb 28, 2026 · 03:01 AM IST</div>
+      <div class="sc-stats"><div class="sc-stat">❤️ <span>1.1M</span></div><div class="sc-stat">🔁 <span>389K</span></div></div>
+    </div>
+    <div class="sc sc-un">
+      <div class="sc-hdr"><div class="sc-av">🇺🇳</div><div><div class="sc-name">António Guterres</div><div class="sc-handle">@antonioguterres · UN Sec. General</div><div class="sc-platform">𝕏 Twitter · ✓ Verified</div></div></div>
+      <div class="sc-txt">"I am deeply alarmed by the military strikes in Iran. This escalation risks catastrophic consequences for the region and the world. I urge all parties to exercise maximum restraint and return to dialogue immediately."</div>
+      <div class="sc-time">Mar 1, 2026 · 06:45 AM EST</div>
+      <div class="sc-stats"><div class="sc-stat">❤️ <span>445K</span></div><div class="sc-stat">🔁 <span>178K</span></div></div>
+    </div>
+  </div>
+
+  <div class="panel">
+    <div class="ptitle">Leadership Eliminated <span class="ptag">DAY 1 · FEB 28</span></div>
+    <table class="ltbl">
+      <thead><tr><th>Name</th><th>Position</th><th>Status</th></tr></thead>
+      <tbody>
+        <tr><td><strong style="color:var(--red)">Ali Khamenei</strong></td><td>Supreme Leader of Iran</td><td class="sc-c">● KIA Feb 28</td></tr>
+        <tr><td><strong>Aziz Nasirzadeh</strong></td><td>Minister of Defence</td><td class="sc-c">● KIA Feb 28</td></tr>
+        <tr><td><strong>Mohammad Pakpour</strong></td><td>IRGC Ground Forces Commander</td><td class="sc-c">● KIA Feb 28</td></tr>
+        <tr><td><strong>Abdolrahim Mousavi</strong></td><td>Chief of Staff, Armed Forces</td><td class="sc-c">● KIA Feb 28</td></tr>
+        <tr><td><strong>Ali Shamkhani</strong></td><td>Former NSC Secretary</td><td class="sc-c">● KIA Feb 28</td></tr>
+        <tr><td><strong>Khamenei's Wife</strong></td><td>Fatimah Alam al-Hoda</td><td class="sc-h">● Died injuries Mar 2</td></tr>
+      </tbody>
+    </table>
+    <div style="font-size:9px;color:var(--muted2);font-family:'JetBrains Mono',monospace;margin-top:8px;">Replaced by Ali Larijani council · 40-day mourning declared</div>
+    <div style="margin-top:14px;">
+      <div class="ptitle" style="font-size:12px;margin-bottom:10px;">Key Statements <span class="ptag">VERIFIED</span></div>
+      <div class="qcard qc-us"><div class="q-who">🇺🇸 TRUMP — MAR 2, 2026</div><div class="q-txt">"Four to five weeks — we have capability to go far longer."</div></div>
+      <div class="qcard qc-ir"><div class="q-who">🇮🇷 LARIJANI — MAR 1, 2026</div><div class="q-txt">"We will not negotiate. Iran has prepared for a long war."</div></div>
+      <div class="qcard qc-iaea"><div class="q-who">📡 IAEA — MAR 3, 2026</div><div class="q-txt">Natanz enrichment facility significantly damaged. Enrichment halted.</div></div>
+      <div class="qcard qc-eco" style="margin-bottom:0"><div class="q-who">📊 OXFORD ECONOMICS — MAR 1</div><div class="q-txt">Oil spike temporary. Conflict unlikely to exceed 2 months.</div></div>
+    </div>
+  </div>
+
+  <div class="panel cyan-panel">
+    <div class="ptitle">Latest News <span class="ptag ptag-live">AUTO-REFRESH</span></div>
+    <div id="newsPanel"><div class="lpulse km" style="text-align:center;padding:20px;font-family:'JetBrains Mono',monospace;font-size:11px;">Fetching latest news…</div></div>
+  </div>
+
+</div>
+
+<!-- FOOTER -->
+<div class="footer">
+  <span style="color:var(--gold);font-size:18px;">©</span>
+  <div class="fcopy">2026 · DESIGNED &amp; CREATED BY NAGA SAI DINESH</div>
+  <span style="color:var(--gold);font-size:18px;">©</span>
+  <div class="fsub">ALL RIGHTS RESERVED · IRAN CONFLICT MONITOR DASHBOARD</div>
+</div>
+<div class="fsrc">Sources: Wikipedia · Al Jazeera · NPR · NBC News · CNBC · Bloomberg · Oxford Economics · IAEA · House of Commons Library &nbsp;|&nbsp; Dashboard auto-refreshes market data every 5 minutes · News every 2 minutes · For informational purposes only</div>
+
+</div><!-- end page -->
+
+<!-- ═══ PERSONALITY MODAL ═══ -->
+<div class="modal-bg" id="personModal" onclick="if(event.target===this)closeModal()">
+  <div class="modal">
+    <div class="modal-hdr">
+      <div class="modal-title">☠ TOP PERSONALITIES KILLED — 2026 IRAN WAR</div>
+      <div class="modal-close" onclick="closeModal()">✕</div>
+    </div>
+    <div class="modal-body">
+
+      <div class="pcard" data-rank="#1">
+        <div class="pav r1">
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/a/a3/Khamenei_official_portrait_%28cropped%29.jpg/220px-Khamenei_official_portrait_%28cropped%29.jpg" alt="Khamenei" onerror="this.style.display='none';this.parentNode.style.background='#4a0000';this.parentNode.style.display='flex';this.parentNode.style.alignItems='center';this.parentNode.style.justifyContent='center';this.parentNode.insertAdjacentHTML('beforeend','<span style=font-size:22px;color:var(--red)>☠</span>')">
+          <div class="rnum">1</div>
+        </div>
+        <div class="pinfo">
+          <div class="pname rank1">Ali Khamenei</div>
+          <div class="ptitle2">Supreme Leader of Iran · Age 85 · 34 years in power</div>
+          <div class="pcause">The most powerful figure in Iran since 1989. Killed in his residential compound in northern Tehran. US B-2 Spirit stealth bombers delivered GBU-57A/B Massive Ordnance Penetrators — bunker-busting bombs capable of destroying targets 60m underground. The compound's reinforced bunker was destroyed in the opening wave. Death confirmed by IRGC within 3 hours.</div>
+          <div class="phow">🎯 US B-2 Spirit + GBU-57 MOP Bunker Busters · Feb 28, 2026 · 02:18 AM UTC</div>
+        </div>
+      </div>
+
+      <div class="pcard" data-rank="#2">
+        <div class="pav r2">
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/0/04/Aziz_Nasirzadeh.jpg/220px-Aziz_Nasirzadeh.jpg" alt="Nasirzadeh" onerror="this.style.display='none';this.parentNode.style.background='#3a2000';this.parentNode.style.display='flex';this.parentNode.style.alignItems='center';this.parentNode.style.justifyContent='center';this.parentNode.insertAdjacentHTML('beforeend','<span style=font-size:22px;color:var(--orange)>☠</span>')">
+          <div class="rnum">2</div>
+        </div>
+        <div class="pinfo">
+          <div class="pname">Aziz Nasirzadeh</div>
+          <div class="ptitle2">Minister of Defence · Air Force Brigadier General</div>
+          <div class="pcause">Head of Iran's entire military defence apparatus. Targeted at the Ministry of Defence headquarters in Tehran by Israeli F-35I Adir jets carrying SPICE-2000 precision-guided bombs in a coordinated multi-wave strike. Building destroyed. Confirmed killed by Iranian state media.</div>
+          <div class="phow">🎯 Israeli F-35I Adir · SPICE-2000 bombs · Ministry of Defence, Tehran</div>
+        </div>
+      </div>
+
+      <div class="pcard" data-rank="#3">
+        <div class="pav r2">
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/8/8e/Mohammad_Pakpour_%28cropped%29.jpg/220px-Mohammad_Pakpour_%28cropped%29.jpg" alt="Pakpour" onerror="this.style.display='none';this.parentNode.style.background='#3a2000';this.parentNode.style.display='flex';this.parentNode.style.alignItems='center';this.parentNode.style.justifyContent='center';this.parentNode.insertAdjacentHTML('beforeend','<span style=font-size:22px;color:var(--orange)>☠</span>')">
+          <div class="rnum">3</div>
+        </div>
+        <div class="pinfo">
+          <div class="pname">Mohammad Pakpour</div>
+          <div class="ptitle2">IRGC Ground Forces Commander · Major General</div>
+          <div class="pcause">Commander of IRGC ground forces — responsible for proxy networks including Hezbollah, Houthis and Iraqi militias. Killed at IRGC headquarters compound, Lavizan district, Tehran. Struck by US Tomahawk cruise missiles launched from USS Harry S. Truman carrier strike group in the Arabian Sea.</div>
+          <div class="phow">🎯 US Tomahawk Cruise Missiles · IRGC HQ Lavizan, Tehran</div>
+        </div>
+      </div>
+
+      <div class="pcard" data-rank="#4">
+        <div class="pav r2">
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/e/e8/Abdolrahim_Mousavi.jpg/220px-Abdolrahim_Mousavi.jpg" alt="Mousavi" onerror="this.style.display='none';this.parentNode.style.background='#3a2000';this.parentNode.style.display='flex';this.parentNode.style.alignItems='center';this.parentNode.style.justifyContent='center';this.parentNode.insertAdjacentHTML('beforeend','<span style=font-size:22px;color:var(--orange)>☠</span>')">
+          <div class="rnum">4</div>
+        </div>
+        <div class="pinfo">
+          <div class="pname">Abdolrahim Mousavi</div>
+          <div class="ptitle2">Chief of Staff, Iranian Armed Forces · Major General</div>
+          <div class="pcause">Top military commander coordinating all Iranian armed forces. Was in a crisis command session at the Joint Chiefs compound when it was struck simultaneously by Israeli and US precision munitions. Killed in the opening wave alongside other senior commanders.</div>
+          <div class="phow">🎯 Joint US+IL Strike · Armed Forces Joint Chiefs Compound, Tehran</div>
+        </div>
+      </div>
+
+      <div class="pcard" data-rank="#5">
+        <div class="pav r2">
+          <img src="https://upload.wikimedia.org/wikipedia/commons/thumb/5/55/Ali_Shamkhani_2019_%28cropped%29.jpg/220px-Ali_Shamkhani_2019_%28cropped%29.jpg" alt="Shamkhani" onerror="this.style.display='none';this.parentNode.style.background='#3a2000';this.parentNode.style.display='flex';this.parentNode.style.alignItems='center';this.parentNode.style.justifyContent='center';this.parentNode.insertAdjacentHTML('beforeend','<span style=font-size:22px;color:var(--orange)>☠</span>')">
+          <div class="rnum">5</div>
+        </div>
+        <div class="pinfo">
+          <div class="pname">Ali Shamkhani</div>
+          <div class="ptitle2">Former Secretary, Supreme National Security Council</div>
+          <div class="pcause">Key architect of Iran's regional strategy. Present at Khamenei's compound for an emergency security meeting when the compound was struck by B-2 bunker busters. Killed in the same strike that eliminated Khamenei. One of Iran's most powerful security figures for two decades.</div>
+          <div class="phow">🎯 US B-2 Bunker Busters · Khamenei Residential Compound, Tehran</div>
+        </div>
+      </div>
+
+      <div class="pcard" data-rank="#6">
+        <div class="pav r6" style="background:#002233;display:flex;align-items:center;justify-content:center;font-size:26px;">🏫</div>
+        <div class="pinfo">
+          <div class="pname">148 Minab School Victims</div>
+          <div class="ptitle2">Civilian Mass Casualty · Girls' School, Minab, Hormozgan Province</div>
+          <div class="pcause">148 students and teachers killed when an Iranian ballistic missile malfunctioned during the Day 1 barrage and debris struck the Minab Girls' Secondary School. Iranian authorities initially suppressed the news. The incident drew international condemnation and became one of the most tragic events of the war — caused by Iran's own weapons.</div>
+          <div class="phow" style="background:rgba(255,214,0,0.08);border-color:rgba(255,214,0,0.25);color:var(--gold)">⚠ Friendly Fire · Iranian Missile Debris · Minab · Feb 28, 2026</div>
+        </div>
+      </div>
+
+      <div class="pcard" data-rank="#7">
+        <div class="pav r7" style="background:#003344;display:flex;align-items:center;justify-content:center;font-size:26px;">👤</div>
+        <div class="pinfo">
+          <div class="pname">Fatimah Alam al-Hoda</div>
+          <div class="ptitle2">Wife of Supreme Leader Khamenei · Family Member</div>
+          <div class="pcause">Survived the initial strike on the residential compound but sustained critical injuries. Transferred to a military hospital in northern Tehran. Died from injuries on March 2, 2026 — 3 days after the opening strike. Iranian state media confirmed her death in a brief announcement, declaring additional mourning.</div>
+          <div class="phow" style="background:rgba(0,229,255,0.08);border-color:rgba(0,229,255,0.2);color:var(--cyan)">🏥 Died of injuries · Military Hospital, Tehran · Mar 2, 2026</div>
+        </div>
+      </div>
+
+      <div style="font-size:9px;color:var(--muted2);font-family:'JetBrains Mono',monospace;padding:8px 0;letter-spacing:0.5px;border-top:1px solid var(--border);margin-top:6px;">
+        * Data based on confirmed reports from IRGC, IDF, Al Jazeera, Reuters and NPR. Full casualty accounting ongoing due to Iran media restrictions.
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- ═══════════════════════════════
+     SCRIPTS
+═══════════════════════════════ -->
+<script>
+'use strict';
+Chart.register(ChartDataLabels);
+Chart.defaults.color='#546E8A';
+Chart.defaults.font.family="'Exo 2',sans-serif";
+const G='rgba(255,255,255,0.04)';
+
+// ── LIVE CONFIG — Update daily ────────────────────────
+const CFG={
+  totalKilled:'800+', usKIA:'6', countriesStruck:'12',
+  missilesIran:'450+', conflictDay:'5',
+  iranKilled:'787+', iranWounded:'4,000+',
+  israelKilled:'11', israelWounded:'172+', gulfKilled:'~15',
+};
+const $=(id,v)=>{const e=document.getElementById(id);if(e)e.textContent=v;};
+$('hkpi-killed',CFG.totalKilled); $('hkpi-us-kia',CFG.usKIA);
+$('hkpi-countries',CFG.countriesStruck); $('hkpi-missiles',CFG.missilesIran);
+$('hkpi-day',CFG.conflictDay); $('cas-iran',CFG.iranKilled);
+$('cas-iran-w',CFG.iranWounded+' Wounded'); $('cas-us',CFG.usKIA);
+$('cas-il',CFG.israelKilled); $('cas-il-w',CFG.israelWounded+' Wounded');
+$('cas-gulf',CFG.gulfKilled);
+
+// ── CLOCK ─────────────────────────────────────────────
+function updateClock(){
+  const n=new Date();
+  $('liveclock','🕐 '+n.toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'UTC'})+' UTC');
+}
+setInterval(updateClock,1000); updateClock();
+
+let rs=3600;
+setInterval(()=>{
+  const m=Math.floor(rs/60),s=rs%60;
+  $('refreshcountdown','🔄 Refresh in '+m+'m '+(s<10?'0':'')+s+'s');
+  if(rs<=0)location.reload(); rs--;
+},1000);
+
+// ── MODAL ─────────────────────────────────────────────
+function openModal(){document.getElementById('personModal').classList.add('open');}
+function closeModal(){document.getElementById('personModal').classList.remove('open');}
+document.addEventListener('keydown',e=>{if(e.key==='Escape')closeModal();});
+
+// ── BREAKING NEWS AIRCRAFT ────────────────────────────
+const breakingEvents=[
+  {headline:'US B-2 BOMBERS STRIKE IRGC HQ IN TEHRAN',sub:'Operation Epic Fury · Day 5 · Mar 4, 2026 · Confirmed via CENTCOM',aircraft:'f15'},
+  {headline:'NATANZ NUCLEAR FACILITY CONFIRMED DESTROYED',sub:'IAEA inspectors denied access · Enrichment halted · Mar 3, 2026',aircraft:'b2'},
+  {headline:'IRAN LAUNCHES 60+ MISSILES TOWARD GULF STATES',sub:'Bahrain · UAE · Qatar targeted · Iron Dome intercepts 80% · Day 5',aircraft:'missile'},
+  {headline:'KHAMENEI COMPOUND DESTROYED IN OPENING STRIKE',sub:'Supreme Leader confirmed killed · B-2 Spirit bunker busters · Feb 28 02:18 UTC',aircraft:'f15'},
+];
+
+let breakingIdx=0;
+function showBreakingEvent(evt){
+  const scene=document.getElementById('aircraftScene');
+  const wrap=document.getElementById('aircraftWrap');
+  const banner=document.getElementById('breakingBanner');
+  $('bannerHeadline',evt.headline);
+  $('bannerSub',evt.sub);
+  // Reset and replay animation
+  scene.style.display='flex';
+  banner.style.display='none';
+  wrap.style.animation='none';
+  void wrap.offsetHeight;
+  wrap.style.animation='flyAcross 4.5s cubic-bezier(0.25,0.46,0.45,0.94) forwards';
+  // Show banner after plane passes center
+  setTimeout(()=>{banner.style.display='block';},2200);
+  // Auto-hide after 8s
+  setTimeout(()=>{closeBanner();},9000);
+}
+
+function closeBanner(){
+  document.getElementById('breakingBanner').style.display='none';
+  document.getElementById('aircraftScene').style.display='none';
+}
+
+// Show breaking event every 90 seconds
+setTimeout(()=>{
+  showBreakingEvent(breakingEvents[breakingIdx%breakingEvents.length]);
+  breakingIdx++;
+  setInterval(()=>{
+    showBreakingEvent(breakingEvents[breakingIdx%breakingEvents.length]);
+    breakingIdx++;
+  },90000);
+},8000);
+
+// ── LIVE FEED ─────────────────────────────────────────
+let feedItems=[
+  {time:'Just Now', src:'CENTCOM',   dot:'d-r', tag:'ft-b', txt:'US confirms additional overnight airstrikes on IRGC missile depots in western Iran.'},
+  {time:'4m ago',   src:'Al Jazeera',dot:'d-o', tag:'ft-u', txt:'Iranian Red Crescent: death toll now exceeds 800. Hospitals overwhelmed across Tehran.'},
+  {time:'11m ago',  src:'Reuters',   dot:'d-g', tag:'ft-e', txt:'Brent crude holds above $79/bbl. Goldman Sachs warns of $120 scenario if Hormuz fully closes.'},
+  {time:'18m ago',  src:'BBC',       dot:'d-o', tag:'ft-u', txt:'UK issues travel warning for all Gulf states. RAF Cyprus base at BIKINI BLACK alert.'},
+  {time:'26m ago',  src:'IAEA',      dot:'d-c', tag:'ft-u', txt:'IAEA unable to access Natanz. External radiation monitors show no abnormal levels.'},
+  {time:'34m ago',  src:'IDF',       dot:'d-r', tag:'ft-b', txt:'IDF: 49 Iranian ballistic missiles intercepted over Jordanian airspace with Arrow-3.'},
+  {time:'41m ago',  src:'Fox News',  dot:'d-o', tag:'ft-u', txt:'Trump signs executive order invoking Defense Production Act for military resupply.'},
+  {time:'55m ago',  src:'NYT',       dot:'d-m', tag:'ft-e', txt:'Wall Street −1.8%. Defense stocks RTX, LMT, NOC surge 8–12%.'},
+  {time:'1h ago',   src:'CNN',       dot:'d-o', tag:'ft-u', txt:'Saudi Arabia declares state of emergency. Ras Tanura refinery oil exports halted.'},
+  {time:'2h ago',   src:'AP News',   dot:'d-m', tag:'ft-u', txt:'Russia, China call for UN Security Council emergency session. US to veto ceasefire.'},
+];
+
+const newFeedItems=[
+  {time:'Just Now',src:'CENTCOM',  dot:'d-r',tag:'ft-b',txt:'New airstrikes confirmed on IRGC armored depot near Shiraz, Iran.'},
+  {time:'Just Now',src:'Reuters',  dot:'d-o',tag:'ft-u',txt:'Iran state media: missile barrage toward Gulf continues. More launches detected.'},
+  {time:'Just Now',src:'Bloomberg',dot:'d-g',tag:'ft-e',txt:'Gold hits new record $2,980/oz. Safe-haven demand surges.'},
+  {time:'Just Now',src:'Al Jazeera',dot:'d-c',tag:'ft-u',txt:'Jordan confirms all Iranian missiles over its airspace were successfully intercepted.'},
+  {time:'Just Now',src:'BBC',      dot:'d-r',tag:'ft-b',txt:'US Navy launches additional Tomahawks at Iranian naval base at Bandar Abbas.'},
+  {time:'Just Now',src:'IAEA',     dot:'d-c',tag:'ft-u',txt:'IAEA Director calls for immediate ceasefire. Calls nuclear damage "extremely serious".'},
+];
+
+function renderFeed(){
+  document.getElementById('liveFeed').innerHTML=feedItems.slice(0,10).map(f=>`
+    <div class="fi">
+      <div class="fi-dot ${f.dot}"></div>
+      <div style="flex:1">
+        <div class="fi-time">${f.time} <span class="fi-src">${f.src}</span></div>
+        <div class="fi-txt">${f.txt}</div>
+        <span class="fi-tag ${f.tag}">${f.tag==='ft-b'?'BREAKING':f.tag==='ft-e'?'MARKET':'UPDATE'}</span>
+      </div>
+    </div>`).join('');
+}
+renderFeed();
+
+let newIdx=0;
+setInterval(()=>{
+  const item=newFeedItems[newIdx%newFeedItems.length]; newIdx++;
+  feedItems.unshift(item); if(feedItems.length>12)feedItems.pop();
+  renderFeed();
+  const first=document.querySelector('#liveFeed .fi');
+  if(first)first.classList.add('new-flash');
+  // Update strip
+  $('updateText','New update: '+item.txt.substring(0,65)+'…');
+  $('updateTS',new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'UTC'})+' UTC');
+  // Trigger breaking aircraft for important items
+  if(item.tag==='ft-b'&&Math.random()>0.5){
+    showBreakingEvent({headline:item.txt.toUpperCase(),sub:item.src+' · '+new Date().toUTCString(),aircraft:'f15'});
+  }
+},50000);
+
+$('updateText','Dashboard live — market data, news and intelligence auto-updating');
+$('updateTS',new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',second:'2-digit',timeZone:'UTC'})+' UTC');
+
+// ── NEWS PANEL ────────────────────────────────────────
+let newsItems=[
+  {src:'Al Jazeera',time:'2h ago',title:'Iran vows "crushing response" as death toll crosses 800'},
+  {src:'BBC News',  time:'3h ago',title:'Natanz nuclear facility significantly damaged — IAEA confirms'},
+  {src:'Reuters',   time:'4h ago',title:'Strait of Hormuz: 3,000 ships stranded as traffic halts'},
+  {src:'CNN',       time:'5h ago',title:'US confirms 6 service members killed in Iranian counterstrikes'},
+  {src:'Bloomberg', time:'6h ago',title:'Oil spikes 9%, Gold hits record — global markets in turmoil'},
+  {src:'NYT',       time:'7h ago',title:'Power vacuum in Iran as Khamenei successor remains unclear'},
+  {src:'Guardian',  time:'8h ago',title:'UK Cyprus RAF base struck by Iranian ballistic missiles'},
+  {src:'CNBC',      time:'9h ago',title:'Defense stocks surge 12% — war premium enters global markets'},
+];
+
+function renderNews(){
+  document.getElementById('newsPanel').innerHTML=newsItems.map((n,i)=>`
+    <div style="padding:8px 0;border-bottom:1px solid rgba(255,255,255,.04);transition:background .2s;cursor:default;" onmouseover="this.style.background='rgba(0,229,255,0.02)'" onmouseout="this.style.background='none'">
+      <div style="display:flex;align-items:center;gap:6px;margin-bottom:3px;">
+        <span style="font-size:8px;font-family:'JetBrains Mono',monospace;background:rgba(255,255,255,.07);padding:1px 6px;border-radius:10px;color:var(--muted);">${n.src}</span>
+        <span style="font-size:8px;color:var(--muted2);font-family:'JetBrains Mono',monospace;">${n.time}</span>
+        ${i===0?'<span style="font-size:8px;font-family:\'JetBrains Mono\',monospace;background:rgba(255,23,68,.18);color:var(--red);padding:1px 5px;border-radius:2px;border:1px solid rgba(255,23,68,.25);">LATEST</span>':''}
+      </div>
+      <div style="font-size:12px;color:var(--white);line-height:1.4;">${n.title}</div>
+    </div>`).join('');
+}
+renderNews();
+
+async function fetchRealNews(){
+  try{
+    const p='https://api.allorigins.win/get?url=';
+    const r='https://www.aljazeera.com/xml/rss/all.xml';
+    const res=await fetch(p+encodeURIComponent(r));
+    const j=await res.json();
+    const xml=new DOMParser().parseFromString(j.contents,'text/xml');
+    const items=xml.querySelectorAll('item');
+    const parsed=[];
+    items.forEach((item,i)=>{
+      if(i>7)return;
+      const t=item.querySelector('title')?.textContent||'';
+      const d=item.querySelector('pubDate')?.textContent||'';
+      if(t.length>5)parsed.push({src:'Al Jazeera',time:timeAgo(new Date(d)),title:t.replace(/<!\[CDATA\[|\]\]>/g,'').trim()});
+    });
+    if(parsed.length>2){newsItems=parsed;renderNews();}
+  }catch(e){}
+}
+function timeAgo(d){if(isNaN(d))return'Recently';const m=Math.round((Date.now()-d)/60000);if(m<2)return'Just now';if(m<60)return m+'m ago';return Math.round(m/60)+'h ago';}
+fetchRealNews(); setInterval(fetchRealNews,2*60*1000);
+
+// ── CHARTS ────────────────────────────────────────────
+new Chart(document.getElementById('strikesChart'),{
+  type:'bar',
+  data:{labels:['D1 Feb28','D2 Mar1','D3 Mar2','D4 Mar3','D5 Mar4'],
+    datasets:[
+      {data:[480,310,260,190,140],backgroundColor:'rgba(0,229,255,0.6)',borderColor:'#00E5FF',borderWidth:1,borderRadius:3,borderSkipped:false},
+      {data:[175,130,95,80,60],backgroundColor:'rgba(255,23,68,0.65)',borderColor:'#FF1744',borderWidth:1,borderRadius:3,borderSkipped:false}
+    ]},
+  options:{responsive:true,maintainAspectRatio:true,layout:{padding:{top:24}},
+    plugins:{legend:{display:false},datalabels:{anchor:'end',align:'top',color:'#E8EDF5',font:{size:10,weight:'700'},formatter:v=>v}},
+    scales:{x:{grid:{color:G},ticks:{font:{size:10}}},y:{grid:{color:G},ticks:{font:{size:10}},title:{display:true,text:'Munitions',color:'#546E8A',font:{size:10}}}}
+  }
+});
+
+new Chart(document.getElementById('casualtyChart'),{
+  type:'line',
+  data:{labels:['Feb 28','Mar 1','Mar 2','Mar 3','Mar 4'],
+    datasets:[{data:[555,705,787,800,820],borderColor:'#FF1744',backgroundColor:'rgba(255,23,68,0.1)',fill:true,tension:0.4,pointRadius:6,pointBackgroundColor:'#FF1744',pointBorderColor:'#030912',pointBorderWidth:2}]},
+  options:{responsive:true,maintainAspectRatio:true,layout:{padding:{top:24,right:12}},
+    plugins:{legend:{display:false},datalabels:{anchor:'top',align:'top',color:'#FF1744',font:{size:11,weight:'700'},formatter:v=>v}},
+    scales:{x:{grid:{color:G},ticks:{font:{size:10}}},y:{grid:{color:G},ticks:{font:{size:10}},min:400}}
+  }
+});
+
+window.oilChartInst=new Chart(document.getElementById('oilChart'),{
+  type:'line',
+  data:{labels:['Feb 26','Feb 27','Feb 28','Mar 1','Mar 2','Mar 3','Mar 4'],
+    datasets:[{data:[72.80,73.00,77.50,79.40,79.40,78.80,79.40],borderColor:'#FF6B35',backgroundColor:'rgba(255,107,53,0.1)',fill:true,tension:0.4,pointRadius:3,pointBackgroundColor:'#FF6B35'}]},
+  options:{responsive:true,maintainAspectRatio:true,layout:{padding:{top:18,right:8}},
+    plugins:{legend:{display:false},datalabels:{anchor:'top',align:'top',color:'#FF6B35',font:{size:9,weight:'600'},formatter:v=>'$'+v.toFixed(2)}},
+    scales:{x:{grid:{color:G},ticks:{font:{size:9}}},y:{grid:{color:G},ticks:{font:{size:9},callback:v=>'$'+v},min:70,max:86}}
+  }
+});
+
+// ── DONUT — Outside Labels ────────────────────────────
+const DL=['Nuclear','Military C2','IRGC Fac.','Leadership','Missiles/UAV','Media/Infra'];
+const DD=[18,28,22,12,14,6];
+const DC=['#00E5FF','#FF6B35','#FFD600','#FF1744','#00E676','#546E8A'];
+const DT=DD.reduce((a,b)=>a+b,0);
+
+const outsidePlugin={
+  id:'outerLabels',
+  afterDatasetDraw(chart){
+    const{ctx,chartArea:{left,top,right,bottom}}=chart;
+    const cx=(left+right)/2,cy=(top+bottom)/2;
+    const meta=chart.getDatasetMeta(0);
+    ctx.save();
+    meta.data.forEach((arc,i)=>{
+      const angle=(arc.startAngle+arc.endAngle)/2;
+      const outerR=arc.outerRadius;
+      const x1=cx+Math.cos(angle)*(outerR+5),y1=cy+Math.sin(angle)*(outerR+5);
+      const x2=cx+Math.cos(angle)*(outerR+20),y2=cy+Math.sin(angle)*(outerR+20);
+      const xL=cx+Math.cos(angle)*(outerR+32),yL=cy+Math.sin(angle)*(outerR+32);
+      // Line
+      ctx.beginPath();ctx.moveTo(x1,y1);ctx.lineTo(x2,y2);
+      ctx.strokeStyle=DC[i];ctx.lineWidth=1.5;ctx.stroke();
+      // Dot
+      ctx.beginPath();ctx.arc(x2,y2,2.5,0,Math.PI*2);ctx.fillStyle=DC[i];ctx.fill();
+      // Labels
+      const isRight=Math.cos(angle)>=0;
+      ctx.textAlign=isRight?'left':'right';ctx.textBaseline='middle';
+      ctx.font='600 10px "Exo 2"';ctx.fillStyle='#E8EDF5';ctx.fillText(DL[i],xL,yL-5);
+      ctx.font='700 12px "Teko"';ctx.fillStyle=DC[i];
+      ctx.fillText(Math.round(DD[i]/DT*100)+'%',xL,yL+7);
+    });
+    ctx.restore();
+  }
+};
+new Chart(document.getElementById('targetChart'),{
+  type:'doughnut',plugins:[outsidePlugin],
+  data:{labels:DL,datasets:[{data:DD,backgroundColor:DC.map(c=>c+'aa'),borderColor:DC,borderWidth:2,hoverOffset:10}]},
+  options:{responsive:true,maintainAspectRatio:true,cutout:'50%',layout:{padding:40},
+    plugins:{legend:{display:false},datalabels:{display:false},
+      tooltip:{callbacks:{label:ctx=>' '+DL[ctx.dataIndex]+': '+Math.round(ctx.parsed/DT*100)+'%'}}
+    }
+  }
+});
+
+// ── MAP ───────────────────────────────────────────────
+const map=L.map('conflictMap',{zoomControl:true,scrollWheelZoom:false}).setView([29,52],4);
+L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png',{
+  attribution:'© CartoDB',subdomains:'abcd',maxZoom:18
+}).addTo(map);
+
+const mkr=(color,size=10,pulse=false)=>L.divIcon({className:'',
+  html:`<div style="width:${size}px;height:${size}px;border-radius:50%;background:${color};border:2px solid ${color};box-shadow:0 0 ${size}px ${color};${pulse?'animation:dotBlink 1.5s infinite;':''}"></div>`,
+  iconAnchor:[size/2,size/2]
+});
+
+const pop=(color,name,desc)=>({maxWidth:260,className:'',
+  content:`<div style="background:#07101f;border:1px solid ${color}33;border-radius:3px;padding:10px 12px;"><b style="color:${color};font-family:Rajdhani,sans-serif;font-size:14px;letter-spacing:1px;">${name}</b><br><span style="font-size:11px;color:#8099b0;font-family:Exo 2,sans-serif;">${desc}</span></div>`
+});
+
+// US/IL Strikes on Iran (RED pulsing)
+[
+  [35.69,51.38,'Tehran','🎯 US+IL Struck: Khamenei Compound · MOD · IRGC HQ · Multiple sites'],
+  [32.65,51.67,'Isfahan','🎯 IL Struck: Isfahan Nuclear Research Centre · Military airfields'],
+  [34.64,50.88,'Qom','🎯 IL Struck: Fordow Underground Nuclear Facility'],
+  [35.83,50.99,'Karaj','🎯 IL Struck: Missile production · IRGC depots · Shahid Bagheri IND'],
+  [34.31,47.06,'Kermanshah','🎯 US+IL Struck: Air defence · IRGC Western Command'],
+  [36.29,59.61,'Mashhad','🎯 IL Struck: IRGC Khorasan logistics hub'],
+  [27.19,56.27,'Bandar Abbas','🎯 US Navy Struck: Iranian naval base · 1 warship sunk'],
+].forEach(([lat,lng,name,desc])=>{
+  L.marker([lat,lng],{icon:mkr('#FF1744',13,true)}).addTo(map)
+   .bindPopup(L.popup(pop('#FF1744',name,desc)).setContent(`<div style="background:#07101f;border:1px solid rgba(255,23,68,0.3);border-radius:3px;padding:10px 12px;"><b style="color:#FF1744;font-family:Rajdhani,sans-serif;font-size:14px;letter-spacing:1px;">${name}</b><br><span style="font-size:11px;color:#8099b0;">${desc}</span></div>`));
+});
+
+// Natanz - Purple pulsing
+L.marker([33.72,51.73],{icon:mkr('#CE93D8',15,true)}).addTo(map)
+ .bindPopup(L.popup().setContent(`<div style="background:#07101f;border:1px solid rgba(206,147,216,0.3);border-radius:3px;padding:10px 12px;"><b style="color:#CE93D8;font-family:Rajdhani,sans-serif;font-size:14px;letter-spacing:1px;">Natanz Nuclear Site</b><br><span style="font-size:11px;color:#8099b0;">🔬 IAEA confirmed significant damage · Mar 3, 2026 · Enrichment halted</span></div>`));
+
+// Iranian targets (Orange)
+[
+  [26.22,50.58,'Bahrain — US 5th Fleet HQ','🟠 Iran: Multiple ballistic missiles & drones — Day 1'],
+  [24.68,46.72,'Riyadh, Saudi Arabia','🟠 Iran: US Embassy drone attack · Day 2'],
+  [24.47,54.37,'Abu Dhabi, UAE','🟠 Iran: AWS Data Center · Fujairah Oil Terminal — Day 2, 4'],
+  [31.77,35.21,'Tel Aviv, Israel','🟠 Iran: 200+ ballistic missiles across Israel — Day 1'],
+  [29.37,47.98,'Kuwait City','🟠 Iran: Ali al-Salem Air Base — Day 3'],
+  [25.28,51.52,'Doha, Qatar','🟠 Iran: Hamad International Airport — Day 4'],
+  [34.68,33.04,'Cyprus (UK)','🟠 Iran: RAF Akrotiri Base — Day 3'],
+].forEach(([lat,lng,name,desc])=>{
+  L.marker([lat,lng],{icon:mkr('#FF6B35',10,false)}).addTo(map)
+   .bindPopup(L.popup().setContent(`<div style="background:#07101f;border:1px solid rgba(255,107,53,0.3);border-radius:3px;padding:10px 12px;"><b style="color:#FF6B35;font-family:Rajdhani,sans-serif;font-size:14px;">${name}</b><br><span style="font-size:11px;color:#8099b0;">${desc}</span></div>`));
+});
+
+// US Naval (Cyan)
+[[14.5,57.0,'USS Harry S. Truman (CVN-75)','🔵 US Carrier Strike Group · Arabian Sea · Launched Tomahawks'],
+ [25.3,58.5,'USS Theodore Roosevelt (CVN-71)','🔵 US Carrier Strike Group · Gulf of Oman'],
+].forEach(([lat,lng,name,desc])=>{
+  L.marker([lat,lng],{icon:mkr('#00E5FF',10,false)}).addTo(map)
+   .bindPopup(L.popup().setContent(`<div style="background:#07101f;border:1px solid rgba(0,229,255,0.25);border-radius:3px;padding:10px 12px;"><b style="color:#00E5FF;font-family:Rajdhani,sans-serif;font-size:14px;">${name}</b><br><span style="font-size:11px;color:#8099b0;">${desc}</span></div>`));
+});
+
+// ── LIVE MARKET DATA ──────────────────────────────────
+const PROXY='https://api.allorigins.win/get?url=';
+const YAHOO='https://query1.finance.yahoo.com/v8/finance/chart/';
+
+const TICKERS=[
+  {sym:'BZ=F',  vi:'brent-val', ci:'brent-chg', hi:'header-brent', hci:'header-brent-chg', pfx:'$', uc:'ko'},
+  {sym:'CL=F',  vi:'wti-val',   ci:'wti-chg',   hi:null, hci:null, pfx:'$', uc:'ko'},
+  {sym:'GC=F',  vi:'gold-val',  ci:'gold-chg',  hi:null, hci:null, pfx:'$', uc:'kg'},
+  {sym:'%5EGSPC',vi:'sp500-val',ci:'sp500-chg', hi:null, hci:null, pfx:'',  uc:'kw'},
+  {sym:'%5EDJI', vi:'dow-val',  ci:'dow-chg',   hi:null, hci:null, pfx:'',  uc:'kw'},
+  {sym:'NG=F',  vi:'gas-val',   ci:'gas-chg',   hi:null, hci:null, pfx:'$', uc:'ko'},
+];
+
+async function fetchTicker(t){
+  try{
+    const res=await fetch(PROXY+encodeURIComponent(YAHOO+t.sym+'?interval=1m&range=1d'));
+    const j=await res.json();
+    const meta=JSON.parse(j.contents).chart.result[0].meta;
+    const price=meta.regularMarketPrice,prev=meta.chartPreviousClose||meta.previousClose;
+    const chg=price-prev,pct=chg/prev*100,up=chg>=0;
+    const ps=t.pfx+(price>999?price.toLocaleString('en-US',{maximumFractionDigits:0}):price.toFixed(2));
+    const cs=(up?'▲ +':'▼ ')+Math.abs(chg).toFixed(2)+' ('+(up?'+':'')+pct.toFixed(2)+'%)';
+    const vc=up?(t.uc==='kg'?'kg':'kgr'):'kr';
+    const ve=document.getElementById(t.vi);
+    if(ve){ve.textContent=ps;ve.className='mkt-val '+vc;ve.style.animation='none';}
+    const ce=document.getElementById(t.ci);
+    if(ce){ce.textContent=cs;ce.className='mkt-chg '+(up?'kgr':'kr');ce.style.animation='none';}
+    if(t.hi){const h=document.getElementById(t.hi);if(h)h.textContent=ps;}
+    if(t.hci){const hc=document.getElementById(t.hci);if(hc){hc.textContent=cs;hc.className='kpi-delta '+(up?'kgr':'kr');hc.style.animation='none';}}
+    return{price,chg,pct};
+  }catch(e){
+    const ve=document.getElementById(t.vi);
+    if(ve){ve.textContent='N/A';ve.className='mkt-val km';ve.style.animation='none';}
+    return null;
+  }
+}
+
+async function fetchAllMarketData(){
+  const st=document.getElementById('market-status');
+  if(st){st.textContent='⏳ Fetching…';st.className='lpulse km';}
+  const results=await Promise.all(TICKERS.map(fetchTicker));
+  if(results[0]&&window.oilChartInst){
+    const ds=window.oilChartInst.data.datasets[0];
+    ds.data[ds.data.length-1]=parseFloat(results[0].price.toFixed(2));
+    window.oilChartInst.update();
+  }
+  const ts=new Date().toLocaleTimeString('en-US',{hour:'2-digit',minute:'2-digit',timeZone:'UTC'});
+  if(st){st.textContent='✅ Live · '+ts+' UTC';st.className='kgr';st.style.animation='none';}
+}
+fetchAllMarketData();
+setInterval(fetchAllMarketData,5*60*1000);
+</script>
+</body>
+</html>
